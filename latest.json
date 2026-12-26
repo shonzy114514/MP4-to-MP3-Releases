@@ -5,9 +5,8 @@
   "changelog": [
     "新增应用内更新中心",
     "支持检查版本和展示更新说明",
-    "支持下载进度显示",
-    "支持调用 Android 系统安装器",
-    "保留视频转 MP3、自动保存和音频预览功能"
+    "支持下载进度显示与系统安装流程",
+    "保留本地转换、自动保存、音频预览和诊断日志"
   ],
   "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.0/MP4-to-MP3.apk",
   "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.4.0"
