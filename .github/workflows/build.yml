@@ -53,6 +53,15 @@ jobs:
       - name: Build signed release APK
         working-directory: project
         run: gradle --no-daemon --stacktrace :app:assembleRelease
+      - name: Verify APK signing certificate
+        run: |
+          APK="project/app/build/outputs/apk/release/app-release.apk"
+          CERT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/{print tolower($2); exit}' | tr -d ':')"
+          echo "APK signing certificate SHA-256: $CERT"
+          test "$CERT" = "7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932" || {
+            echo "ERROR: APK certificate does not match the original 1.4.0 release certificate."
+            exit 1
+          }
       - name: Prepare release assets
         run: |
           mkdir -p release-assets
