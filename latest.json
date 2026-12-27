@@ -1,13 +1,13 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4.0",
-  "releaseName": "MP4 转 MP3 1.4.0",
+  "versionCode": 6,
+  "versionName": "1.4.1",
+  "releaseName": "MP4 转 MP3 1.4.1",
   "changelog": [
-    "新增应用内更新中心",
-    "支持检查版本和展示更新说明",
+    "更新应用图标",
+    "将检查更新入口移至侧边栏",
     "支持下载进度显示与系统安装流程",
     "保留本地转换、自动保存、音频预览和诊断日志"
   ],
-  "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.0/MP4-to-MP3.apk",
-  "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.4.0"
+  "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.1/MP4-to-MP3.apk",
+  "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.4.1"
 }
