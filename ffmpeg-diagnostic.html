@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FFmpeg 模块诊断</title>
+<style>
+body{font:16px system-ui;margin:24px;background:#101b2d;color:#e7eefc}
+pre{white-space:pre-wrap;word-break:break-word;background:#1a2940;padding:16px;border-radius:10px}
+button{padding:12px 18px;border:0;border-radius:8px;background:#78aaff;color:#071326;font-weight:700}
+</style>
+<h2>FFmpeg 模块诊断</h2>
+<p>此页面只检查模块加载，不会选择、上传或转换视频。</p>
+<button id="run">开始检测</button>
+<pre id="out">等待检测……</pre>
+<script type="module">
+const out=document.querySelector('#out'),btn=document.querySelector('#run');
+const base=new URL('./vendor/ffmpeg/',location.href);
+function log(s){out.textContent+=s+'\n'}
+btn.addEventListener('click',async()=>{
+ btn.disabled=true;out.textContent='';
+ const url=new URL('index.js',base);
+ try{
+  const r=await fetch(url,{cache:'no-store'});
+  log('fetch index.js: '+r.status+' '+r.statusText);
+  log('Content-Type: '+(r.headers.get('content-type')||'(missing)'));
+  log('X-Content-Type-Options: '+(r.headers.get('x-content-type-options')||'(none)'));
+  const source=await r.text();
+  log('Response bytes: '+new TextEncoder().encode(source).length);
+ }catch(e){log('fetch error: '+e.name+': '+e.message)}
+ try{
+  const m=await import(url.href+'?diag='+Date.now());
+  log('dynamic import: OK');
+  log('FFmpeg export type: '+typeof m.FFmpeg);
+ }catch(e){log('dynamic import: FAILED');log(e.name+': '+e.message);log(e.stack||'(no stack)')}
+ try{
+  const w=new Worker(new URL('worker.js',base),{type:'module'});
+  log('module Worker constructor: OK');
+  w.addEventListener('error',e=>log('Worker error: '+(e.message||'unknown')));
+  w.terminate();
+ }catch(e){log('module Worker constructor: FAILED');log(e.name+': '+e.message)}
+ btn.disabled=false;
+});
+</script>
+</html>
