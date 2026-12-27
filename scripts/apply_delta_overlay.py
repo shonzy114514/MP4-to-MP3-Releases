@@ -269,7 +269,7 @@ if 'implementation(files("libs/smartappupdates-2.0.0.aar"))' not in g:
 if 'implementation("androidx.core:core:1.15.0")' not in g:
     deps.append('    implementation("androidx.core:core:1.15.0")')
 if deps:
-    g = g.replace(anchor, anchor + "\\n" + "\\n".join(deps), 1)
+    g = g.replace(anchor, anchor + "\n" + "\n".join(deps), 1)
 if 'implementation(files("libs/smartappupdates-2.0.0.aar"))' not in g:
     raise SystemExit("SmartAppUpdates dependency insertion failed")
 if 'implementation("androidx.core:core:1.15.0")' not in g:
