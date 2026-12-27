@@ -260,15 +260,19 @@ paths.write_text('''<?xml version="1.0" encoding="utf-8"?>
 
 gradle = root / "app/build.gradle.kts"
 g = gradle.read_text(encoding="utf-8")
-if "smartappupdates-2.0.0.aar" not in g:
-    anchor = "dependencies {"
-    if anchor not in g:
-        raise SystemExit("Gradle dependencies anchor not found; refusing partial patch")
-    additions = '\n    implementation(files("libs/smartappupdates-2.0.0.aar"))\n    implementation("androidx.core:core:1.15.0")'
-    g = g.replace(anchor, anchor + additions, 1)
-    if 'implementation(files("libs/smartappupdates-2.0.0.aar"))' not in g:
-        raise SystemExit("SmartAppUpdates dependency insertion failed")
-    if 'implementation("androidx.core:core:1.15.0")' not in g:
-        raise SystemExit("AndroidX Core dependency insertion failed")
+anchor = "dependencies {"
+if anchor not in g:
+    raise SystemExit("Gradle dependencies anchor not found; refusing partial patch")
+deps = []
+if 'implementation(files("libs/smartappupdates-2.0.0.aar"))' not in g:
+    deps.append('    implementation(files("libs/smartappupdates-2.0.0.aar"))')
+if 'implementation("androidx.core:core:1.15.0")' not in g:
+    deps.append('    implementation("androidx.core:core:1.15.0")')
+if deps:
+    g = g.replace(anchor, anchor + "\\n" + "\\n".join(deps), 1)
+if 'implementation(files("libs/smartappupdates-2.0.0.aar"))' not in g:
+    raise SystemExit("SmartAppUpdates dependency insertion failed")
+if 'implementation("androidx.core:core:1.15.0")' not in g:
+    raise SystemExit("AndroidX Core dependency insertion failed")
 gradle.write_text(g, encoding="utf-8")
 print("Delta-update overlay applied.")
