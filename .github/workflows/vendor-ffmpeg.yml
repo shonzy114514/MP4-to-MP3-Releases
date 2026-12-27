@@ -1,0 +1,47 @@
+name: Vendor FFmpeg web assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Download pinned FFmpeg browser assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/ffmpeg
+          BASE_FFMPEG="https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm"
+          BASE_CORE="https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm"
+          for file in index.js classes.js const.js errors.js utils.js types.js worker.js; do
+            curl --fail --location --retry 3 --output "vendor/ffmpeg/$file" "$BASE_FFMPEG/$file"
+            test -s "vendor/ffmpeg/$file"
+          done
+          for file in ffmpeg-core.js ffmpeg-core.wasm; do
+            curl --fail --location --retry 3 --output "vendor/ffmpeg/$file" "$BASE_CORE/$file"
+            test -s "vendor/ffmpeg/$file"
+          done
+          echo "Downloaded FFmpeg assets:"
+          du -h vendor/ffmpeg/*
+
+      - name: Commit vendored assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/ffmpeg
+          if git diff --cached --quiet; then
+            echo "FFmpeg assets are already up to date."
+          else
+            git commit -m "Vendor FFmpeg browser assets for same-origin loading"
+            git push origin HEAD:main
+          fi
