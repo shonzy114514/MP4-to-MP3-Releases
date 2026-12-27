@@ -1,0 +1,79 @@
+name: Test incremental APK update client
+
+on:
+  push:
+    branches: [feature/incremental-apk-updates]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/incremental-apk-updates
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
+      - name: Download released 1.4.1 Android source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p project
+          gh release download v1.4.1 \
+            --repo shonzy114514/MP4-to-MP3-Releases \
+            --pattern "MP4.MP3_1.4.1_._Android.zip" \
+            --dir project
+          unzip -q project/MP4.MP3_1.4.1_._Android.zip -d project
+          test -f project/settings.gradle.kts
+          test -f project/app/build.gradle.kts
+
+      - name: Download and verify SmartAppUpdates AAR
+        run: |
+          mkdir -p project/app/libs
+          curl --fail --location --retry 3 \
+            https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0.aar \
+            -o project/app/libs/smartappupdates-2.0.0.aar
+          echo "54f3229b8fba73ca5c3797df686c9d1390b6938037a6c3d9e70aa4273c802b9e  project/app/libs/smartappupdates-2.0.0.aar" | sha256sum --check
+
+      - name: Apply incremental update client
+        run: python3 scripts/apply_delta_overlay.py
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Package patched source and APK
+        if: always()
+        run: |
+          mkdir -p test-output
+          if [ -f project/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp project/app/build/outputs/apk/debug/app-debug.apk test-output/MP4-to-MP3-delta-test.apk
+          fi
+          if [ -d project ]; then
+            (cd project && zip -qr ../test-output/MP4-to-MP3-delta-test-source.zip .)
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: incremental-update-build-test
+          path: test-output/
+          if-no-files-found: error
+          retention-days: 14
