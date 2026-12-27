@@ -111,6 +111,41 @@ jobs:
           cp "$NEW" test-output/MP4-to-MP3-v1.4.2-test-signed.apk
           test "$(sha256sum "$NEW" | cut -d' ' -f1)" = "$(sha256sum test-output/rebuilt-test.apk | cut -d' ' -f1)"
 
+      - name: Verify trusted update metadata generation
+        run: |
+          cat > test-output/latest-template.json <<'JSON'
+          {
+            "versionCode": 7,
+            "versionName": "1.4.2-test",
+            "releaseName": "Incremental update test",
+            "changelog": ["Test delta update"],
+            "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.2-test/MP4-to-MP3.apk",
+            "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.4.2-test"
+          }
+          JSON
+          python3 scripts/create_update_metadata.py \
+            --template test-output/latest-template.json \
+            --target-apk test-output/MP4-to-MP3-v1.4.2-test-signed.apk \
+            --apk-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.2-test/MP4-to-MP3.apk \
+            --patch test-output/v1.4.1-to-v1.4.2-test.patch \
+            --patch-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.2-test/v1.4.1-to-v1.4.2-test.patch \
+            --old-apk test-input/MP4-to-MP3-v1.4.1.apk \
+            --from-version-code 6 \
+            --output test-output/latest.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          data = json.loads(Path("test-output/latest.json").read_text())
+          digest = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          assert data["apkSha256"] == digest("test-output/MP4-to-MP3-v1.4.2-test-signed.apk")
+          patch = data["patches"][0]
+          assert patch["oldApkSha256"] == digest("test-input/MP4-to-MP3-v1.4.1.apk")
+          assert patch["targetApkSha256"] == data["apkSha256"]
+          assert patch["patchSha256"] == digest("test-output/v1.4.1-to-v1.4.2-test.patch")
+          assert patch["fromVersionCode"] == 6 and patch["toVersionCode"] == 7
+          print("Trusted latest.json metadata hashes and version mapping verified.")
+          PY
+
       - name: Package patched source and APK
         if: always()
         run: |
