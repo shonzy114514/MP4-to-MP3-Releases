@@ -1,0 +1,184 @@
+name: Build and publish MP4 to MP3 1.4.2
+
+on:
+  push:
+    tags: ["v1.4.2"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-build:
+    if: github.ref == 'refs/tags/v1.4.2' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/incremental-apk-updates
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
+      - name: Download released 1.4.1 Android source and baseline APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p project release-assets test-input
+          gh release download v1.4.1 --repo shonzy114514/MP4-to-MP3-Releases \
+            --pattern "MP4.MP3_1.4.1_._Android.zip" --dir project
+          unzip -q project/MP4.MP3_1.4.1_._Android.zip -d project
+          curl --fail --location --retry 3 \
+            https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.1/MP4-to-MP3.apk \
+            -o test-input/MP4-to-MP3-v1.4.1.apk
+          test -f project/settings.gradle.kts
+          test -f project/app/build.gradle.kts
+          grep -q 'versionCode = 6' project/app/build.gradle.kts
+
+      - name: Download and verify SmartAppUpdates AAR
+        run: |
+          mkdir -p project/app/libs
+          curl --fail --location --retry 3 \
+            https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0.aar \
+            -o project/app/libs/smartappupdates-2.0.0.aar
+          echo "54f3229b8fba73ca5c3797df686c9d1390b6938037a6c3d9e70aa4273c802b9e  project/app/libs/smartappupdates-2.0.0.aar" | sha256sum --check
+
+      - name: Apply incremental update client and 1.4.2 UI
+        run: |
+          python3 scripts/apply_delta_overlay.py
+          python3 scripts/apply_ui_refresh.py
+          sed -i 's/versionCode = 6/versionCode = 7/' project/app/build.gradle.kts
+          grep -q 'versionName = "1.4.2"' project/app/build.gradle.kts
+          grep -q 'versionCode = 7' project/app/build.gradle.kts
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "Missing signing keystore secret" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > project/release.keystore
+          {
+            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/project/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: project
+        run: gradle --stacktrace :app:assembleRelease
+
+      - name: Verify version, package and signing certificate
+        run: |
+          APK=project/app/build/outputs/apk/release/app-release.apk
+          CERT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/{print tolower($2); exit}' | tr -d ':')"
+          test "$CERT" = "7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.shonzy.mp3converter' versionCode='7' versionName='1.4.2'"
+          cp "$APK" release-assets/MP4-to-MP3.apk
+
+      - name: Generate exact 1.4.1 to 1.4.2 delta
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0-cli-linux-x86_64.jar \
+            -o test-input/smartappupdates-2.0.0-cli.jar
+          echo "5d03c99b25eb62ff5c350f8a67ca2960dc8793967f80611b6fa7a5e8f9d446b0  test-input/smartappupdates-2.0.0-cli.jar" | sha256sum --check
+          java -jar test-input/smartappupdates-2.0.0-cli.jar diff \
+            test-input/MP4-to-MP3-v1.4.1.apk release-assets/MP4-to-MP3.apk \
+            release-assets/v1.4.1-to-v1.4.2.patch
+          java -jar test-input/smartappupdates-2.0.0-cli.jar patch \
+            test-input/MP4-to-MP3-v1.4.1.apk test-input/rebuilt-1.4.2.apk \
+            release-assets/v1.4.1-to-v1.4.2.patch
+          cmp release-assets/MP4-to-MP3.apk test-input/rebuilt-1.4.2.apk
+          sha256sum release-assets/MP4-to-MP3.apk release-assets/v1.4.1-to-v1.4.2.patch
+
+      - name: Generate trusted update metadata
+        run: |
+          cat > release-assets/latest-template.json <<'JSON'
+          {
+            "versionCode": 7,
+            "versionName": "1.4.2",
+            "releaseName": "MP4 转 MP3 1.4.2",
+            "changelog": [
+              "重新设计应用界面，优化布局与视觉层次",
+              "优化转换结果卡片、按钮样式和文件路径显示",
+              "加入差分更新，下载失败时自动回退完整 APK",
+              "增加 APK 与补丁完整性校验"
+            ],
+            "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.4.2"
+          }
+          JSON
+          python3 scripts/create_update_metadata.py \
+            --template release-assets/latest-template.json \
+            --target-apk release-assets/MP4-to-MP3.apk \
+            --apk-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.2/MP4-to-MP3.apk \
+            --patch release-assets/v1.4.1-to-v1.4.2.patch \
+            --patch-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.2/v1.4.1-to-v1.4.2.patch \
+            --old-apk test-input/MP4-to-MP3-v1.4.1.apk \
+            --from-version-code 6 \
+            --output release-assets/latest.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          d=json.loads(Path("release-assets/latest.json").read_text())
+          h=lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          p=d["patches"][0]
+          assert d["versionCode"] == 7 and d["versionName"] == "1.4.2"
+          assert d["apkSha256"] == h("release-assets/MP4-to-MP3.apk")
+          assert p["patchSha256"] == h("release-assets/v1.4.1-to-v1.4.2.patch")
+          assert p["oldApkSha256"] == h("test-input/MP4-to-MP3-v1.4.1.apk")
+          assert p["targetApkSha256"] == d["apkSha256"]
+          print("Release metadata and all hashes verified.")
+          PY
+          rm release-assets/latest-template.json
+
+      - name: Remove signing keystore
+        if: always()
+        run: rm -f project/release.keystore
+
+      - name: Upload release candidate artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MP4-to-MP3-v1.4.2-release-candidate
+          path: release-assets/
+          retention-days: 14
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v1.4.2')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.4.2
+          name: MP4 转 MP3 1.4.2
+          generate_release_notes: true
+          files: |
+            release-assets/MP4-to-MP3.apk
+            release-assets/v1.4.1-to-v1.4.2.patch
+            release-assets/latest.json
+
+      - name: Update public latest.json
+        if: startsWith(github.ref, 'refs/tags/v1.4.2')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone https://x-access-token:${GH_TOKEN}@github.com/shonzy114514/MP4-to-MP3-Releases.git public-release
+          cp release-assets/latest.json public-release/latest.json
+          cd public-release
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add latest.json
+          git commit -m "Publish v1.4.2 update metadata"
+          git push
