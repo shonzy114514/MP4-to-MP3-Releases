@@ -58,7 +58,7 @@ $('convert').addEventListener('click',async()=>{
    engine.on('log',({message})=>{if(message)status('正在转换音频……')});
   }
   if(!engine.loaded){
-   const coreBase='https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+   const coreBase='https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
    const ffmpegBase='https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm';
    // Worker must be created from a same-origin Blob URL on GitHub Pages.
    // The Blob worker then imports the FFmpeg worker module from the CDN.
