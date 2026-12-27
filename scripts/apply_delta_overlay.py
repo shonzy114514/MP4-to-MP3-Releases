@@ -241,7 +241,13 @@ provider = '''        <provider
         </provider>
 '''
 if "androidx.core.content.FileProvider" not in m:
-    m = m.replace("        <activity\\n", provider + "        <activity\\n")
+    import re
+    activity = re.search(r"(?m)^([ \t]*)<activity\b", m)
+    if not activity:
+        raise SystemExit("manifest activity anchor not found; refusing partial patch")
+    indent = activity.group(1)
+    provider_block = provider.replace("        ", indent)
+    m = m[:activity.start()] + provider_block + m[activity.start():]
 manifest.write_text(m, encoding="utf-8")
 
 paths = root / "app/src/main/res/xml/file_paths.xml"
@@ -255,6 +261,14 @@ paths.write_text('''<?xml version="1.0" encoding="utf-8"?>
 gradle = root / "app/build.gradle.kts"
 g = gradle.read_text(encoding="utf-8")
 if "smartappupdates-2.0.0.aar" not in g:
-    g = g.replace("dependencies {\\n", 'dependencies {\\n    implementation(files("libs/smartappupdates-2.0.0.aar"))\\n    implementation("androidx.core:core:1.15.0")\\n')
+    anchor = "dependencies {"
+    if anchor not in g:
+        raise SystemExit("Gradle dependencies anchor not found; refusing partial patch")
+    additions = '\n    implementation(files("libs/smartappupdates-2.0.0.aar"))\n    implementation("androidx.core:core:1.15.0")'
+    g = g.replace(anchor, anchor + additions, 1)
+    if 'implementation(files("libs/smartappupdates-2.0.0.aar"))' not in g:
+        raise SystemExit("SmartAppUpdates dependency insertion failed")
+    if 'implementation("androidx.core:core:1.15.0")' not in g:
+        raise SystemExit("AndroidX Core dependency insertion failed")
 gradle.write_text(g, encoding="utf-8")
 print("Delta-update overlay applied.")
