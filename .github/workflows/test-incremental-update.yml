@@ -21,6 +21,9 @@ jobs:
         with:
           ref: feature/incremental-apk-updates
 
+      - name: Test update metadata generator
+        run: python3 -m unittest scripts/test_create_update_metadata.py -v
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
