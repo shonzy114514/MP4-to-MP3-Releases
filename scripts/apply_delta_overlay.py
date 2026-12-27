@@ -10,7 +10,10 @@ s = s.replace('''                            manager.getUriForDownloadedFile(id)
                                 worker.execute {
                                     try {
                                         val expected = latestTargetApkSha256
-                                        if (expected.isNotBlank()) require(sha256(uri) == expected) {
+                                        require(expected.matches(Regex("(?i)[0-9a-f]{64}"))) {
+                                            "更新元数据缺少有效的完整 APK SHA-256，已阻止安装"
+                                        }
+                                        require(sha256(uri) == expected) {
                                             "完整 APK SHA-256 校验失败"
                                         }
                                         runOnUiThread { installDownloadedApk(uri) }
