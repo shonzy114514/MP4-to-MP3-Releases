@@ -24,12 +24,10 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           yes | sdkmanager --licenses
       - name: Download Android project from this release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p project
-          gh release download "v1.4.1" --repo shonzy114514/MP4-to-MP3-Releases --pattern "MP4转MP3_1.4.1_更新中心版_Android项目.zip" --dir project
-          unzip -q "project/MP4转MP3_1.4.1_更新中心版_Android项目.zip" -d project
+          gh release download "v1.4.1" --repo shonzy114514/MP4-to-MP3-Releases --pattern "MP4.MP3_1.4.1_._Android.zip" --dir project
+          unzip -q "project/MP4.MP3_1.4.1_._Android.zip" -d project
           test -f project/settings.gradle.kts
           test -f project/app/build.gradle.kts
           grep -q 'versionCode = 6' project/app/build.gradle.kts
