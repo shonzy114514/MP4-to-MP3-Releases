@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>MP4 转 MP3｜在线转换</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#26364e;--muted:#9aabc2;--text:#eef4ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#1c3457 0,var(--bg) 48%);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:32px 16px}
+main{max-width:720px;margin:auto}.brand{color:#9fc5ff;font-weight:700;letter-spacing:.08em;font-size:13px}.card{margin-top:20px;padding:26px;border:1px solid var(--line);border-radius:22px;background:rgba(18,29,48,.94);box-shadow:0 20px 70px #0005}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(--muted);margin:8px 0 20px}.drop{display:block;border:1.5px dashed #49658c;border-radius:16px;padding:28px 18px;text-align:center;background:#0c1728;cursor:pointer}.drop:hover{border-color:#76adff}.file{margin-top:14px;color:#c8d8ef;overflow-wrap:anywhere}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}button,.link{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.primary{background:#76adff;color:#081426}.secondary{background:#243650;color:#e5efff}button:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:18px;color:#b9cbe4;min-height:26px}.bar{height:8px;background:#26364e;border-radius:99px;overflow:hidden;margin-top:10px}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#6b9fff,#8bd7ff);transition:width .2s}.note{font-size:13px;margin-top:18px;color:#91a4bf}.footer{display:flex;gap:18px;flex-wrap:wrap;margin:20px 4px;color:var(--muted);font-size:13px}.footer a{color:#a9caff}a{color:#a9caff}#download{display:none}.error{color:#ffb3b3}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">MP4 TOOLS · WEB</div>
+<section class="card">
+<h1>MP4 转 MP3</h1>
+<p>在浏览器中提取视频音轨并转换为 MP3。文件在本机浏览器内处理，不会上传到本网站服务器。</p>
+<label class="drop" for="file">
+<strong>选择一个视频文件</strong><br><span style="color:#9aabc2;font-size:14px">点击选择文件，或将视频拖放到这里</span>
+<input id="file" type="file" accept="video/*,.mp4,.mov,.mkv,.webm" hidden>
+</label>
+<div class="file" id="filename">尚未选择文件</div>
+<div class="actions">
+<button class="primary" id="convert" disabled>开始转换</button>
+<a class="link secondary" id="download" download="audio.mp3">下载 MP3</a>
+<button class="secondary" id="reset" type="button">重置</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite">选择视频后即可开始。</div>
+<div class="bar"><span id="progress"></span></div>
+<div class="note">首次转换需要从 CDN 加载转换引擎，耗时取决于网络、视频长度和设备性能。请保持页面开启。大文件可能受设备内存限制。</div>
+</section>
+<div class="footer"><a href="https://github.com/shonzy114514/MP4-to-MP3-Releases">GitHub 项目</a><a href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/latest">Android APK 下载</a></div>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+let selected=null,engine=null,outputUrl=null,busy=false;
+function status(s,error=false){$('status').textContent=s;$('status').className='status'+(error?' error':'')}
+function progress(n){$('progress').style.width=Math.max(0,Math.min(100,n))+'%'}
+function reset(){if(busy)return;if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=null;selected=null;$('file').value='';$('filename').textContent='尚未选择文件';$('convert').disabled=true;$('download').style.display='none';progress(0);status('选择视频后即可开始。')}
+$('file').addEventListener('change',e=>{selected=e.target.files?.[0]||null;$('filename').textContent=selected?selected.name+' · '+(selected.size/1024/1024).toFixed(1)+' MB':'尚未选择文件';$('convert').disabled=!selected||busy;$('download').style.display='none';if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl=null;}progress(0);status(selected?'文件已就绪，可以开始转换。':'选择视频后即可开始。')});
+$('reset').addEventListener('click',reset);
+const drop=document.querySelector('.drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.style.borderColor='#76adff'});
+drop.addEventListener('dragleave',()=>drop.style.borderColor='');
+drop.addEventListener('drop',e=>{e.preventDefault();drop.style.borderColor='';const f=e.dataTransfer.files?.[0];if(f){const dt=new DataTransfer();dt.items.add(f);$('file').files=dt.files;$('file').dispatchEvent(new Event('change'));}});
+$('convert').addEventListener('click',async()=>{
+ if(!selected||busy)return;busy=true;$('convert').disabled=true;$('reset').disabled=true;$('download').style.display='none';progress(1);
+ try{
+  status('正在加载转换引擎（首次使用可能需要一些时间）……');
+  const {FFmpeg}=await import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+  const {toBlobURL}=await import('https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js');
+  if(!engine){engine=new FFmpeg();engine.on('progress',({progress:p})=>progress(5+Math.round(p*90)));}
+  if(!engine.loaded){const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';await engine.load({coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});}
+  status('正在读取视频并转换为 MP3……');
+  const input='input_video',output='converted_audio.mp3';
+  await engine.writeFile(input,new Uint8Array(await selected.arrayBuffer()));
+  await engine.exec(['-i',input,'-vn','-codec:a','libmp3lame','-q:a','2',output]);
+  const data=await engine.readFile(output);
+  const blob=new Blob([data],{type:'audio/mpeg'});
+  if(outputUrl)URL.revokeObjectURL(outputUrl);
+  outputUrl=URL.createObjectURL(blob);
+  $('download').href=outputUrl;
+  $('download').download=(selected.name.replace(/\.[^.]+$/,'')||'audio')+'.mp3';
+  $('download').style.display='inline-flex';
+  progress(100);status('转换完成！点击“下载 MP3”保存文件。');
+  await engine.deleteFile(input);await engine.deleteFile(output);
+ }catch(e){console.error(e);status('转换失败：'+(e?.message||String(e))+'。请检查网络或更换较小的视频重试。',true);progress(0);}
+ finally{busy=false;$('convert').disabled=!selected;$('reset').disabled=false;}
+});
+</script>
+</body>
+</html>
