@@ -50,27 +50,19 @@ $('convert').addEventListener('click',async()=>{
  if(!selected||busy)return;busy=true;$('convert').disabled=true;$('reset').disabled=true;$('download').style.display='none';progress(1);
  try{
   status('正在加载转换引擎（首次使用可能需要一些时间）……');
-  const {FFmpeg}=await import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
+  const {FFmpeg}=await import(new URL('./vendor/ffmpeg/index.js',import.meta.url).href);
   if(!engine){
    engine=new FFmpeg();
    engine.on('progress',({progress:p})=>progress(5+Math.round(p*90)));
    engine.on('log',({message})=>{if(message)status('正在转换音频……')});
   }
   if(!engine.loaded){
-   const coreBase='https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
-   const ffmpegBase='https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm';
-   // Worker must be created from a same-origin Blob URL on GitHub Pages.
-   // The Blob worker then imports the FFmpeg worker module from the CDN.
-   if(!classWorkerURL){
-    classWorkerURL=URL.createObjectURL(new Blob([`import "${ffmpegBase}/worker.js";`],{type:'text/javascript'}));
-   }
-   // Keep the ESM core on its CDN origin: converting it to a Blob URL
-   // breaks its relative imports (for example its generated JS chunk).
-   // The module worker can import these CORS-enabled CDN resources directly.
+   // Load every FFmpeg dependency from this GitHub Pages origin.
+   classWorkerURL=new URL('./vendor/ffmpeg/worker.js',import.meta.url).href;
    await engine.load({
     classWorkerURL,
-    coreURL:coreBase+'/ffmpeg-core.js',
-    wasmURL:coreBase+'/ffmpeg-core.wasm'
+    coreURL:new URL('./vendor/ffmpeg/ffmpeg-core.js',import.meta.url).href,
+    wasmURL:new URL('./vendor/ffmpeg/ffmpeg-core.wasm',import.meta.url).href
    });
   }
   status('正在读取视频并转换为 MP3……');
