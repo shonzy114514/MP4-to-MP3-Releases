@@ -1,3 +1,0 @@
-Temporary GitHub connector write-permission test.
-Created on 2026-12-27.
-This file is intended to be removed after verification.
