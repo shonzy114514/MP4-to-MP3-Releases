@@ -235,6 +235,7 @@ helpers = '''    private fun roundedSurface(
 if "private fun roundedSurface(" not in s:
     s = s.replace(helper_anchor, helpers + helper_anchor)
 
+s = s.replace('savedFileText.text = "文件：$name\\\\n位置：$path"', 'savedFileText.text = "文件：$name\\n位置：$path"')
 s = s.replace('text = "版本 1.4.1 · 可手动检查更新"', 'text = "版本 1.4.2 · 可手动检查更新"')
 s = s.replace('appendLine("App version: 1.4.0-update-center")', 'appendLine("App version: 1.4.2")')
 main.write_text(s, encoding="utf-8")
