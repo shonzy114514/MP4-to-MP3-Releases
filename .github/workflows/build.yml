@@ -1,4 +1,4 @@
-name: Build and publish MP4 to MP3 1.4
+name: Build and publish MP4 to MP3 1.4.1
 
 on:
   push:
@@ -27,10 +27,10 @@ jobs:
       - name: Extract Android project
         run: |
           mkdir -p project
-          unzip -q "MP4转MP3_1.4.0_更新中心版_Android项目.zip" -d project
+          unzip -q "MP4转MP3_1.4.1_更新中心版_Android项目.zip" -d project
           test -f project/settings.gradle.kts
           test -f project/app/build.gradle.kts
-          grep -q 'versionCode = 5' project/app/build.gradle.kts
+          grep -q 'versionCode = 6' project/app/build.gradle.kts
           grep -q 'REQUEST_INSTALL_PACKAGES' project/app/src/main/AndroidManifest.xml
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -40,7 +40,7 @@ jobs:
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: MP4转MP3-1.4.0-测试版-APK
+          name: MP4转MP3-1.4.1-测试版-APK
           path: project/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -62,7 +62,7 @@ jobs:
       - name: Extract Android project
         run: |
           mkdir -p project
-          unzip -q "MP4转MP3_1.4.0_更新中心版_Android项目.zip" -d project
+          unzip -q "MP4转MP3_1.4.1_更新中心版_Android项目.zip" -d project
           test -f project/settings.gradle.kts
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -95,11 +95,12 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           cat > release-assets/latest.json <<EOF
           {
-            "versionCode": 5,
+            "versionCode": 6,
             "versionName": "$VERSION",
             "releaseName": "MP4 转 MP3 $VERSION",
             "changelog": [
-              "新增应用内更新检查",
+              "更新应用图标",
+              "将检查更新入口移至侧边栏",
               "支持下载进度显示与系统安装流程",
               "保留本地转换、自动保存、音频预览和诊断日志"
             ],
