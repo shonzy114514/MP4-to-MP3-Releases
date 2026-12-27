@@ -36,7 +36,7 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(
 </main>
 <script type="module">
 const $=id=>document.getElementById(id);
-let selected=null,engine=null,outputUrl=null,busy=false;
+let selected=null,engine=null,outputUrl=null,busy=false,classWorkerURL=null;
 function status(s,error=false){$('status').textContent=s;$('status').className='status'+(error?' error':'')}
 function progress(n){$('progress').style.width=Math.max(0,Math.min(100,n))+'%'}
 function reset(){if(busy)return;if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=null;selected=null;$('file').value='';$('filename').textContent='尚未选择文件';$('convert').disabled=true;$('download').style.display='none';progress(0);status('选择视频后即可开始。')}
@@ -52,8 +52,25 @@ $('convert').addEventListener('click',async()=>{
   status('正在加载转换引擎（首次使用可能需要一些时间）……');
   const {FFmpeg}=await import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js');
   const {toBlobURL}=await import('https://unpkg.com/@ffmpeg/util@0.12.1/dist/esm/index.js');
-  if(!engine){engine=new FFmpeg();engine.on('progress',({progress:p})=>progress(5+Math.round(p*90)));}
-  if(!engine.loaded){const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';await engine.load({coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});}
+  if(!engine){
+   engine=new FFmpeg();
+   engine.on('progress',({progress:p})=>progress(5+Math.round(p*90)));
+   engine.on('log',({message})=>{if(message)status('正在转换音频……')});
+  }
+  if(!engine.loaded){
+   const coreBase='https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+   const ffmpegBase='https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm';
+   // Worker must be created from a same-origin Blob URL on GitHub Pages.
+   // The Blob worker then imports the FFmpeg worker module from the CDN.
+   if(!classWorkerURL){
+    classWorkerURL=URL.createObjectURL(new Blob([`import "${ffmpegBase}/worker.js";`],{type:'text/javascript'}));
+   }
+   await engine.load({
+    classWorkerURL,
+    coreURL:await toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
+    wasmURL:await toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')
+   });
+  }
   status('正在读取视频并转换为 MP3……');
   const input='input_video',output='converted_audio.mp3';
   await engine.writeFile(input,new Uint8Array(await selected.arrayBuffer()));
