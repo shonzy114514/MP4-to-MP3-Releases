@@ -1,13 +1,24 @@
 {
-  "versionCode": 6,
-  "versionName": "1.4.1",
-  "releaseName": "MP4 转 MP3 1.4.1",
+  "versionCode": 7,
+  "versionName": "1.4.2",
+  "releaseName": "MP4 转 MP3 1.4.2",
   "changelog": [
-    "更新应用图标",
-    "将检查更新入口移至侧边栏",
-    "支持下载进度显示与系统安装流程",
-    "保留本地转换、自动保存、音频预览和诊断日志"
+    "重新设计应用界面，优化布局与视觉层次",
+    "优化转换结果卡片、按钮样式和文件路径显示",
+    "加入差分更新，下载失败时自动回退完整 APK",
+    "增加 APK 与补丁完整性校验"
   ],
-  "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.1/MP4-to-MP3.apk",
-  "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.4.1"
+  "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.4.2",
+  "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.2/MP4-to-MP3.apk",
+  "apkSha256": "e74ce416549b7b822da980b480318a56b7b6b3966b7603a25e407eff516d7362",
+  "patches": [
+    {
+      "fromVersionCode": 6,
+      "toVersionCode": 7,
+      "patchUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.2/v1.4.1-to-v1.4.2.patch",
+      "patchSha256": "de4b550276e95d9aad3457ecd3455364667f6000426cbaacd6a9d32c685de96b",
+      "oldApkSha256": "1466df07d9ef0f07f19613088430c5ebc5a35d30625f4e8295af054fe4cd93a3",
+      "targetApkSha256": "e74ce416549b7b822da980b480318a56b7b6b3966b7603a25e407eff516d7362"
+    }
+  ]
 }
