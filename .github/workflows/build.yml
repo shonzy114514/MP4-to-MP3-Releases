@@ -3,13 +3,14 @@ name: Build and publish MP4 to MP3 1.4.1
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   release-build:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +28,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p project
-          gh release download "$GITHUB_REF_NAME" --repo shonzy114514/MP4-to-MP3-Releases --pattern "MP4转MP3_1.4.1_更新中心版_Android项目.zip" --dir project
+          gh release download "v1.4.1" --repo shonzy114514/MP4-to-MP3-Releases --pattern "MP4转MP3_1.4.1_更新中心版_Android项目.zip" --dir project
           unzip -q "project/MP4转MP3_1.4.1_更新中心版_Android项目.zip" -d project
           test -f project/settings.gradle.kts
           test -f project/app/build.gradle.kts
@@ -58,20 +59,19 @@ jobs:
         run: |
           mkdir -p release-assets
           cp project/app/build/outputs/apk/release/app-release.apk release-assets/MP4-to-MP3.apk
-          VERSION="${GITHUB_REF_NAME#v}"
           cat > release-assets/latest.json <<EOF
           {
             "versionCode": 6,
-            "versionName": "$VERSION",
-            "releaseName": "MP4 转 MP3 $VERSION",
+            "versionName": "1.4.1",
+            "releaseName": "MP4 转 MP3 1.4.1",
             "changelog": [
               "更新应用图标",
               "将检查更新入口移至侧边栏",
               "支持下载进度显示与系统安装流程",
               "保留本地转换、自动保存、音频预览和诊断日志"
             ],
-            "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/${GITHUB_REF_NAME}/MP4-to-MP3.apk",
-            "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/${GITHUB_REF_NAME}"
+            "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.1/MP4-to-MP3.apk",
+            "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.4.1"
           }
           EOF
       - name: Update public latest.json
@@ -84,14 +84,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add latest.json
-          git commit -m "Publish ${GITHUB_REF_NAME} update metadata" || true
+          git commit -m "Publish v1.4.1 update metadata" || true
           git push
       - name: Publish APK Release
         uses: softprops/action-gh-release@v2
         with:
           repository: shonzy114514/MP4-to-MP3-Releases
-          tag_name: ${{ github.ref_name }}
-          name: MP4 转 MP3 ${{ github.ref_name }}
+          tag_name: v1.4.1
+          name: MP4 转 MP3 1.4.1
           generate_release_notes: true
           files: |
             release-assets/MP4-to-MP3.apk
