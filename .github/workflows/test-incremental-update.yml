@@ -59,6 +59,54 @@ jobs:
         working-directory: project
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
+      - name: Download exact v1.4.1 baseline APK
+        run: |
+          mkdir -p test-input test-output
+          curl --fail --location --retry 3 \
+            https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.4.1/MP4-to-MP3.apk \
+            -o test-input/MP4-to-MP3-v1.4.1.apk
+
+      - name: Prepare signed test target
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "Missing signing keystore secret" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > project/release.keystore
+          sed -i 's/versionCode = 6/versionCode = 7/' project/app/build.gradle.kts
+          sed -i 's/versionName = "1.4.1"/versionName = "1.4.2-test"/' project/app/build.gradle.kts
+          {
+            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/project/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed test target APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify test target signature and generate exact delta
+        run: |
+          OLD="test-input/MP4-to-MP3-v1.4.1.apk"
+          NEW="project/app/build/outputs/apk/release/app-release.apk"
+          CERT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$NEW" | awk -F': ' '/certificate SHA-256 digest/{print tolower($2); exit}' | tr -d ':')"
+          test "$CERT" = "7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932"
+          curl --fail --location --retry 3 \
+            https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0-cli-linux-x86_64.jar \
+            -o test-input/smartappupdates-2.0.0-cli.jar
+          echo "5d03c99b25eb62ff5c350f8a67ca2960dc8793967f80611b6fa7a5e8f9d446b0  test-input/smartappupdates-2.0.0-cli.jar" | sha256sum --check
+          java -jar test-input/smartappupdates-2.0.0-cli.jar diff "$OLD" "$NEW" test-output/v1.4.1-to-v1.4.2-test.patch
+          java -jar test-input/smartappupdates-2.0.0-cli.jar patch "$OLD" test-output/rebuilt-test.apk test-output/v1.4.1-to-v1.4.2-test.patch
+          cmp "$NEW" test-output/rebuilt-test.apk
+          sha256sum "$OLD" "$NEW" test-output/v1.4.1-to-v1.4.2-test.patch test-output/rebuilt-test.apk
+          echo "BASELINE_BYTES=$(stat -c%s "$OLD")" >> "$GITHUB_ENV"
+          echo "PATCH_BYTES=$(stat -c%s test-output/v1.4.1-to-v1.4.2-test.patch)" >> "$GITHUB_ENV"
+          cp "$NEW" test-output/MP4-to-MP3-v1.4.2-test-signed.apk
+          test "$(sha256sum "$NEW" | cut -d' ' -f1)" = "$(sha256sum test-output/rebuilt-test.apk | cut -d' ' -f1)"
+
       - name: Package patched source and APK
         if: always()
         run: |
