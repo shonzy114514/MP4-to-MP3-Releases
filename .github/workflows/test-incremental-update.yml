@@ -88,6 +88,10 @@ jobs:
         working-directory: project
         run: gradle --no-daemon --stacktrace :app:assembleRelease
 
+      - name: Remove signing keystore from workspace
+        if: always()
+        run: rm -f project/release.keystore
+
       - name: Verify test target signature and generate exact delta
         run: |
           OLD="test-input/MP4-to-MP3-v1.4.1.apk"
