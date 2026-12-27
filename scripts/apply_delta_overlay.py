@@ -4,6 +4,26 @@ from pathlib import Path
 root = Path("project")
 main = root / "app/src/main/java/com/shonzy/mp3converter/MainActivity.kt"
 s = main.read_text(encoding="utf-8")
+s = s.replace('''                            manager.getUriForDownloadedFile(id)?.let { installDownloadedApk(it) }
+                            return
+''', '''                            manager.getUriForDownloadedFile(id)?.let { uri ->
+                                worker.execute {
+                                    try {
+                                        val expected = latestTargetApkSha256
+                                        if (expected.isNotBlank()) require(sha256(uri) == expected) {
+                                            "完整 APK SHA-256 校验失败"
+                                        }
+                                        runOnUiThread { installDownloadedApk(uri) }
+                                    } catch (e: Exception) {
+                                        logException("Full APK verification failed", e)
+                                        runOnUiThread {
+                                            updateStatus.text = "完整安装包校验失败，已阻止安装。"
+                                        }
+                                    }
+                                }
+                            }
+                            return
+''')
 s = s.replace("import androidx.activity.ComponentActivity\n", "import androidx.activity.ComponentActivity\nimport androidx.core.content.FileProvider\nimport com.cundong.utils.PatchUtils\n")
 s = s.replace("import java.util.concurrent.atomic.AtomicBoolean\n", "import java.util.concurrent.atomic.AtomicBoolean\nimport java.security.MessageDigest\n")
 s = s.replace('    private var latestApkUrl = ""\n', '''    private var latestApkUrl = ""
@@ -37,7 +57,7 @@ new = '''                val apk = json.getString("apkUrl")
                 latestPatchUrl = ""
                 latestPatchSha256 = ""
                 latestOldApkSha256 = ""
-                latestTargetApkSha256 = ""
+                latestTargetApkSha256 = json.optString("apkSha256", "").lowercase(Locale.US)
                 latestPatchFromCode = -1L
                 latestPatchToCode = -1L
                 val patches = json.optJSONArray("patches")
@@ -175,6 +195,19 @@ helpers = '''    private fun downloadToFile(url: String, destination: File, onPr
                 digest.update(buffer, 0, count)
             }
         }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun sha256(uri: Uri): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        contentResolver.openInputStream(uri)?.buffered()?.use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        } ?: error("无法读取下载的 APK")
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
