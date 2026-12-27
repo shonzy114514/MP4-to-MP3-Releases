@@ -24,9 +24,8 @@ jobs:
           yes | sdkmanager --licenses
       - name: Download Android project from this release
         env:
-          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          test -n "$GH_TOKEN" || (echo "Missing PUBLIC_RELEASE_TOKEN secret" && exit 1)
           mkdir -p project
           gh release download "$GITHUB_REF_NAME" --repo shonzy114514/MP4-to-MP3-Releases --pattern "MP4转MP3_1.4.1_更新中心版_Android项目.zip" --dir project
           unzip -q "project/MP4转MP3_1.4.1_更新中心版_Android项目.zip" -d project
@@ -56,10 +55,7 @@ jobs:
         working-directory: project
         run: gradle --no-daemon --stacktrace :app:assembleRelease
       - name: Prepare release assets
-        env:
-          PUBLIC_RELEASE_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
         run: |
-          test -n "$PUBLIC_RELEASE_TOKEN" || (echo "Missing PUBLIC_RELEASE_TOKEN secret" && exit 1)
           mkdir -p release-assets
           cp project/app/build/outputs/apk/release/app-release.apk release-assets/MP4-to-MP3.apk
           VERSION="${GITHUB_REF_NAME#v}"
@@ -80,7 +76,7 @@ jobs:
           EOF
       - name: Update public latest.json
         env:
-          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git clone https://x-access-token:${GH_TOKEN}@github.com/shonzy114514/MP4-to-MP3-Releases.git public-release
           cp release-assets/latest.json public-release/latest.json
@@ -101,4 +97,4 @@ jobs:
             release-assets/MP4-to-MP3.apk
             release-assets/latest.json
         env:
-          GITHUB_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
