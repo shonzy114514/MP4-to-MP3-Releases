@@ -47,19 +47,18 @@ jobs:
           p = Path("project/app/src/main/AndroidManifest.xml")
           s = p.read_text(encoding="utf-8")
           s = s.replace(
-              'xmlns:android="http://schemas.android.com/apk/res/android">',
-              'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">',
+              'xmlns:android="http://schemas.android.com/apk/res/android"',
+              'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"',
               1,
           )
-          import re
-          s, n = re.subn(
-              r'(<application\\s*)',
-              r'\\1        tools:replace="android:allowBackup,android:label"\\n',
-              s,
-              count=1,
-          )
-          if n != 1:
-              raise SystemExit("Could not locate <application> element")
+          if 'tools:replace="android:allowBackup,android:label"' not in s:
+              s = s.replace(
+                  '<application',
+                  '<application tools:replace="android:allowBackup,android:label"',
+                  1,
+              )
+          if 'tools:replace="android:allowBackup,android:label"' not in s:
+              raise SystemExit("Could not apply manifest overrides")
           p.write_text(s, encoding="utf-8")
           print(p.read_text(encoding="utf-8"))
           PY
