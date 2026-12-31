@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/build.yml"
       - "MP4-to-MP3-Android-1.5.0-native-engine-source.zip"
+      - "source-overrides/1.5.0/apply_settings_patch.py"
   workflow_dispatch:
 
 permissions:
@@ -40,28 +41,11 @@ jobs:
           grep -q 'versionName = "1.5.0"' project/app/build.gradle.kts
           ! grep -q 'ffmpeg-kit' project/app/build.gradle.kts
 
-      - name: Resolve LAME manifest conflicts
+      - name: Apply Settings screen and manifest updates
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("project/app/src/main/AndroidManifest.xml")
-          s = p.read_text(encoding="utf-8")
-          s = s.replace(
-              'xmlns:android="http://schemas.android.com/apk/res/android"',
-              'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"',
-              1,
-          )
-          if 'tools:replace="android:allowBackup,android:label"' not in s:
-              s = s.replace(
-                  '<application',
-                  '<application tools:replace="android:allowBackup,android:label"',
-                  1,
-              )
-          if 'tools:replace="android:allowBackup,android:label"' not in s:
-              raise SystemExit("Could not apply manifest overrides")
-          p.write_text(s, encoding="utf-8")
-          print(p.read_text(encoding="utf-8"))
-          PY
+          python3 source-overrides/1.5.0/apply_settings_patch.py project
+          grep -q 'private fun showSettings()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'tools:replace="android:allowBackup,android:label"' project/app/src/main/AndroidManifest.xml
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -92,6 +76,20 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.shonzy.mp3converter' versionCode='8' versionName='1.5.0'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+
+
+      - name: Package updated source archive
+        run: |
+          cd project
+          zip -qr ../MP4-to-MP3-Android-1.5.0-settings-source.zip .
+
+      - name: Upload updated source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: MP4-to-MP3-1.5.0-settings-source
+          path: MP4-to-MP3-Android-1.5.0-settings-source.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4
