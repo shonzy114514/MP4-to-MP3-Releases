@@ -3,10 +3,13 @@
   "versionName": "1.5.1.1",
   "releaseName": "Video Audio Extractor Windows 1.5.1.1",
   "changelog": [
-    "First Windows desktop release candidate."
+    "Windows update channel initialized; first Windows release candidate."
   ],
   "installerUrl": "",
   "installerSha256": "",
   "portableUrl": "",
-  "portableSha256": ""
+  "portableSha256": "",
+  "deltaFromVersionCode": 0,
+  "deltaUrl": "",
+  "deltaSha256": ""
 }
