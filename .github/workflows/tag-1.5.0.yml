@@ -1,0 +1,39 @@
+name: Tag validated MP4 to MP3 1.5.0 release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/tag-1.5.0.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  create-release-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create v1.5.0 tag for the verified release candidate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = "v1.5.0";
+            const target = "da64205358df35b195b9e873b40aef5ee5d497e1";
+            try {
+              await github.rest.git.getRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: "tags/" + tag
+              });
+              core.setFailed("Tag v1.5.0 already exists; refusing to move it.");
+              return;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: "refs/tags/" + tag,
+              sha: target
+            });
+            core.info("Created v1.5.0 at verified commit " + target);
