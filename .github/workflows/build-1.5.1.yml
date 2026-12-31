@@ -1,0 +1,78 @@
+name: Build Video Audio Extractor 1.5.1 (verification)
+
+on:
+  push:
+    branches: [feature/1.5.1-history-formats-brand]
+    paths:
+      - ".github/workflows/build-1.5.1.yml"
+      - "source-overrides/1.5.1/**"
+      - "source-overrides/1.5.0/apply_settings_patch.py"
+      - "source-overrides/1.5.0/apply_license_patch.py"
+      - "MP4-to-MP3-Android-1.5.0-native-engine-source.zip"
+      - "LICENSE"
+      - "THIRD_PARTY_NOTICES.md"
+      - "THIRD_PARTY_LICENSES/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract source base
+        run: |
+          test -s MP4-to-MP3-Android-1.5.0-native-engine-source.zip
+          unzip -t MP4-to-MP3-Android-1.5.0-native-engine-source.zip
+          mkdir project
+          unzip -q MP4-to-MP3-Android-1.5.0-native-engine-source.zip -d project
+      - name: Apply settings, license and 1.5.1 changes
+        run: |
+          python3 source-overrides/1.5.0/apply_settings_patch.py project
+          python3 source-overrides/1.5.0/apply_license_patch.py project "$GITHUB_WORKSPACE"
+          python3 source-overrides/1.5.1/apply_151_patch.py project
+          python3 source-overrides/1.5.1/apply_151_labels.py project
+          grep -q 'versionCode = 9' project/app/build.gradle.kts
+          grep -q 'versionName = "1.5.1"' project/app/build.gradle.kts
+          grep -q 'private fun showHistory()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'private fun returnToHome()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'formatsLabel.text = text("formats")' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'android:label="视频音频提取器"' project/app/src/main/AndroidManifest.xml
+          ! grep -q 'AlertDialog.Builder(this).setTitle("转换历史' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compile debug APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Verify APK
+        run: |
+          APK=project/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.shonzy.mp3converter' versionCode='9' versionName='1.5.1'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+      - name: Package patched source
+        run: |
+          cd project
+          zip -qr ../Video-Audio-Extractor-1.5.1-source.zip . -x 'app/build/*' '*/build/*' '.gradle/*' '*/.gradle/*' 'release.keystore'
+          unzip -t ../Video-Audio-Extractor-1.5.1-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Video-Audio-Extractor-1.5.1-debug-and-source
+          path: |
+            project/app/build/outputs/apk/debug/app-debug.apk
+            Video-Audio-Extractor-1.5.1-source.zip
+          if-no-files-found: error
+          retention-days: 14
