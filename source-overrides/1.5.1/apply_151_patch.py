@@ -94,7 +94,7 @@ new="""    private fun showHistory() {
         }, LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(14) })
         if (array.length() == 0) {
             page.addView(TextView(this).apply {
-                text = "暂无转换记录\n完成一次视频转音频后，记录会显示在这里。"
+                text = "暂无转换记录\\n完成一次视频转音频后，记录会显示在这里。"
                 textSize = 15f
                 gravity = Gravity.CENTER
                 setTextColor(Color.rgb(112, 126, 148))
