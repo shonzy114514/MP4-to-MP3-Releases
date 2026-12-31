@@ -1,15 +1,15 @@
 {
-  "versionCode": 1,
-  "versionName": "1.5.1.1",
-  "releaseName": "Video Audio Extractor Windows 1.5.1.1",
   "changelog": [
-    "Windows update channel initialized; first Windows release candidate."
+    "Windows 首次正式版本发布。"
   ],
-  "installerUrl": "",
-  "installerSha256": "",
-  "portableUrl": "",
-  "portableSha256": "",
   "deltaFromVersionCode": 0,
+  "versionName": "1.5.1.1",
+  "deltaSha256": "",
+  "installerSha256": "585b5acb94db568e4004d91b233f4e6a82fd2106d547d6ffaf9a5b574aa9c6db",
+  "installerUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.1/Video-Audio-Extractor-Windows-x64-setup.exe",
   "deltaUrl": "",
-  "deltaSha256": ""
+  "portableUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.1/Video-Audio-Extractor-Windows-x64-portable.zip",
+  "releaseName": "Video Audio Extractor Windows 1.5.1.1",
+  "portableSha256": "95f5e6a3a715ebecfabad748c852f9c6a6b5a14986cba99c5625ff5379971ab6",
+  "versionCode": 1
 }
