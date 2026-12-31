@@ -1,0 +1,127 @@
+name: Build signed Video Audio Extractor 1.5.1 test candidate
+
+on:
+  push:
+    branches: [feature/1.5.1-history-formats-brand]
+    paths:
+      - ".github/workflows/build-signed-1.5.1.yml"
+      - "source-overrides/1.5.1/**"
+      - "source-overrides/1.5.0/apply_settings_patch.py"
+      - "source-overrides/1.5.0/apply_license_patch.py"
+      - "MP4-to-MP3-Android-1.5.0-native-engine-source.zip"
+      - "LICENSE"
+      - "THIRD_PARTY_NOTICES.md"
+      - "THIRD_PARTY_LICENSES/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-audio-extractor-1.5.1-signed-candidate
+  cancel-in-progress: false
+
+jobs:
+  build-signed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify and extract source
+        run: |
+          test -s MP4-to-MP3-Android-1.5.0-native-engine-source.zip
+          unzip -t MP4-to-MP3-Android-1.5.0-native-engine-source.zip
+          mkdir project
+          unzip -q MP4-to-MP3-Android-1.5.0-native-engine-source.zip -d project
+
+      - name: Apply 1.5.0 settings/license and 1.5.1 changes
+        run: |
+          python3 source-overrides/1.5.0/apply_settings_patch.py project
+          python3 source-overrides/1.5.0/apply_license_patch.py project "$GITHUB_WORKSPACE"
+          python3 source-overrides/1.5.1/apply_151_patch.py project
+          python3 source-overrides/1.5.1/apply_151_labels.py project
+          grep -q 'versionCode = 9' project/app/build.gradle.kts
+          grep -q 'versionName = "1.5.1"' project/app/build.gradle.kts
+          grep -q 'android:label="视频音频提取器"' project/app/src/main/AndroidManifest.xml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Prepare original signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Missing ANDROID_KEYSTORE_BASE64" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "::error::Missing ANDROID_KEYSTORE_PASSWORD" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "::error::Missing ANDROID_KEY_ALIAS" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "::error::Missing ANDROID_KEY_PASSWORD" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > project/release.keystore
+          test -s project/release.keystore
+          {
+            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/project/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify package, version and original signing certificate
+        run: |
+          APK=project/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          CERT="$( "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/{print tolower($2); exit}' | tr -d ':')"
+          EXPECTED="7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932"
+          test "$CERT" = "$EXPECTED" || (echo "::error::Signing certificate mismatch: $CERT" && exit 1)
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.shonzy.mp3converter' versionCode='9' versionName='1.5.1'"
+          mkdir -p release-assets
+          cp "$APK" release-assets/Video-Audio-Extractor-1.5.1.apk
+          sha256sum release-assets/Video-Audio-Extractor-1.5.1.apk
+
+      - name: Build and verify incremental update from 1.5.0
+        run: |
+          mkdir -p delta-input
+          curl --fail --location --retry 3 https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.5.0/MP4-to-MP3.apk -o delta-input/Video-Audio-Extractor-1.5.0.apk
+          curl --fail --location --retry 3 https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0-cli-linux-x86_64.jar -o delta-input/smartappupdates-2.0.0-cli.jar
+          echo "5d03c99b25eb62ff5c350f8a67ca2960dc8793967f80611b6fa7a5e8f9d446b0  delta-input/smartappupdates-2.0.0-cli.jar" | sha256sum --check
+          java -jar delta-input/smartappupdates-2.0.0-cli.jar diff delta-input/Video-Audio-Extractor-1.5.0.apk release-assets/Video-Audio-Extractor-1.5.1.apk release-assets/v1.5.0-to-v1.5.1.patch
+          java -jar delta-input/smartappupdates-2.0.0-cli.jar patch delta-input/Video-Audio-Extractor-1.5.0.apk delta-input/rebuilt-1.5.1.apk release-assets/v1.5.0-to-v1.5.1.patch
+          cmp release-assets/Video-Audio-Extractor-1.5.1.apk delta-input/rebuilt-1.5.1.apk
+          sha256sum release-assets/v1.5.0-to-v1.5.1.patch
+
+      - name: Package patched source
+        run: |
+          cd project
+          zip -qr ../release-assets/Video-Audio-Extractor-1.5.1-source.zip . -x 'app/build/*' '*/build/*' '.gradle/*' '*/.gradle/*' 'release.keystore'
+          unzip -t ../release-assets/Video-Audio-Extractor-1.5.1-source.zip
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f project/release.keystore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Video-Audio-Extractor-1.5.1-signed-test-candidate
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 14
