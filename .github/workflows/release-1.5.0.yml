@@ -2,7 +2,16 @@ name: Build and publish MP4 to MP3 1.5.0
 
 on:
   push:
+    branches: [main]
     tags: ["v1.5.0"]
+    paths:
+      - ".github/workflows/release-1.5.0.yml"
+      - "source-overrides/1.5.0/apply_license_patch.py"
+      - "source-overrides/1.5.0/apply_settings_patch.py"
+      - "LICENSE"
+      - "THIRD_PARTY_NOTICES.md"
+      - "THIRD_PARTY_LICENSES/**"
+      - "MP4-to-MP3-Android-1.5.0-native-engine-source.zip"
   workflow_dispatch:
 
 permissions:
