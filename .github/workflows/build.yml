@@ -7,6 +7,10 @@ on:
       - ".github/workflows/build.yml"
       - "MP4-to-MP3-Android-1.5.0-native-engine-source.zip"
       - "source-overrides/1.5.0/apply_settings_patch.py"
+      - "source-overrides/1.5.0/apply_license_patch.py"
+      - "LICENSE"
+      - "THIRD_PARTY_NOTICES.md"
+      - "THIRD_PARTY_LICENSES/**"
   workflow_dispatch:
 
 permissions:
@@ -44,8 +48,11 @@ jobs:
       - name: Apply Settings screen and manifest updates
         run: |
           python3 source-overrides/1.5.0/apply_settings_patch.py project
+          python3 source-overrides/1.5.0/apply_license_patch.py project "$GITHUB_WORKSPACE"
           grep -q 'private fun showSettings()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q 'tools:replace="android:allowBackup,android:label"' project/app/src/main/AndroidManifest.xml
+          grep -q 'showOpenSourceLicense' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          test -s project/app/src/main/assets/LICENSE.txt
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
