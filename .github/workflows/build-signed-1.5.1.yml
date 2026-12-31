@@ -91,7 +91,7 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           CERT="$( "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/{print tolower($2); exit}' | tr -d ':')"
-          EXPECTED="0835df6ac522b277554862accbe6c824768a1aa281f2d00d00aa0e08f12410ef"
+          EXPECTED="7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932"
           test "$CERT" = "$EXPECTED" || (echo "::error::Signing certificate mismatch: $CERT" && exit 1)
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.shonzy.mp3converter' versionCode='9' versionName='1.5.1'"
           mkdir -p release-assets
