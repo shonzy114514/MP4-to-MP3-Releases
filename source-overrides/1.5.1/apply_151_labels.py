@@ -1,3 +1,4 @@
+# 1.5.1 localized naming and format hints.
 from pathlib import Path
 import sys
 p=Path(sys.argv[1])/"app/src/main/java/com/shonzy/mp3converter/MainActivity.kt"
