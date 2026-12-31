@@ -1,15 +1,15 @@
 {
+  "installerUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.2/Video-Audio-Extractor-Windows-x64-setup.exe",
+  "versionCode": 2,
   "changelog": [
-    "Windows 首次正式版本发布。"
+    "修复拖放导入视频和音频文件；优化批量添加与重复文件处理。"
   ],
-  "deltaFromVersionCode": 0,
-  "versionName": "1.5.1.1",
-  "deltaSha256": "",
-  "installerSha256": "585b5acb94db568e4004d91b233f4e6a82fd2106d547d6ffaf9a5b574aa9c6db",
-  "installerUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.1/Video-Audio-Extractor-Windows-x64-setup.exe",
-  "deltaUrl": "",
-  "portableUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.1/Video-Audio-Extractor-Windows-x64-portable.zip",
-  "releaseName": "Video Audio Extractor Windows 1.5.1.1",
-  "portableSha256": "95f5e6a3a715ebecfabad748c852f9c6a6b5a14986cba99c5625ff5379971ab6",
-  "versionCode": 1
+  "portableUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.2/Video-Audio-Extractor-Windows-x64-portable.zip",
+  "deltaUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.2/Video-Audio-Extractor-Windows-x64-delta.zip",
+  "deltaFromVersionCode": 1,
+  "versionName": "1.5.1.2",
+  "installerSha256": "0604160e896c908b1d9e6cad97b233ebcb1f018437f5195cdd5da418c4a9bd0c",
+  "deltaSha256": "ddaf17b0134ac98c2f97073d1f7feedad655dc0291e0647a221c591fbc0a7d1a",
+  "portableSha256": "e94ec96a0590c040a9bd9fc1bf6695a1e45047bfa74a6c9167ef0926b06230cb",
+  "releaseName": "Video Audio Extractor Windows 1.5.1.2"
 }
