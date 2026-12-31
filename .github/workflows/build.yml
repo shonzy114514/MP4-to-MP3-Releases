@@ -40,6 +40,26 @@ jobs:
           grep -q 'versionName = "1.5.0"' project/app/build.gradle.kts
           ! grep -q 'ffmpeg-kit' project/app/build.gradle.kts
 
+      - name: Resolve LAME manifest conflicts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("project/app/src/main/AndroidManifest.xml")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace(
+              'xmlns:android="http://schemas.android.com/apk/res/android">',
+              'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">',
+              1,
+          )
+          s = s.replace(
+              '<application\\n',
+              '<application\\n        tools:replace="android:allowBackup,android:label"\\n',
+              1,
+          )
+          p.write_text(s, encoding="utf-8")
+          print(p.read_text(encoding="utf-8"))
+          PY
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
