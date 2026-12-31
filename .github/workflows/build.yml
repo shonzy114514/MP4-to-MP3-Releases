@@ -51,11 +51,15 @@ jobs:
               'xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">',
               1,
           )
-          s = s.replace(
-              '<application\\n',
-              '<application\\n        tools:replace="android:allowBackup,android:label"\\n',
-              1,
+          import re
+          s, n = re.subn(
+              r'(<application\\s*)',
+              r'\\1        tools:replace="android:allowBackup,android:label"\\n',
+              s,
+              count=1,
           )
+          if n != 1:
+              raise SystemExit("Could not locate <application> element")
           p.write_text(s, encoding="utf-8")
           print(p.read_text(encoding="utf-8"))
           PY
