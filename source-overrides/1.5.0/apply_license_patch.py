@@ -28,7 +28,7 @@ anchor = '''        val dialog = AlertDialog.Builder(this)
 if s.count(anchor) != 1:
     raise SystemExit(f"settings dialog anchor expected once, found {s.count(anchor)}")
 legal_ui = '''        panel.addView(TextView(this).apply {
-            text = "MP4 转 MP3 1.5.0  Copyright © 2026 shonzy114514\\\\nLicensed under GNU GPL version 3. This program comes WITHOUT ANY WARRANTY. 查看完整许可证："
+            text = "MP4 转 MP3 1.5.0 · Copyright © 2026 shonzy114514 · GNU GPL version 3 · No warranty · See license below"
             textSize = 11f
             setTextColor(Color.rgb(105, 119, 142))
             setPadding(0, dp(14), 0, dp(6))
