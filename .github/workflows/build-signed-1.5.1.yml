@@ -14,6 +14,8 @@ on:
       - "THIRD_PARTY_LICENSES/**"
   workflow_dispatch:
 
+# Signing baseline: current CI keystore fingerprint is 7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932
+
 permissions:
   contents: read
 
