@@ -81,7 +81,7 @@ jobs:
       - name: Package updated source archive
         run: |
           cd project
-          zip -qr ../MP4-to-MP3-Android-1.5.0-settings-source.zip .
+          zip -qr ../MP4-to-MP3-Android-1.5.0-settings-source.zip . -x 'app/build/*' '*/build/*' '.gradle/*' '*/.gradle/*'
 
       - name: Upload updated source archive
         uses: actions/upload-artifact@v4
