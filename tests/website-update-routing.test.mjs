@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fetchJsonFromSources } from '../update-routing.js';
+import { fetchJsonFromSources, isHttpsUrl, isValidUpdateHost } from '../update-routing.js';
 
 const domestic = 'https://mirror.example/latest.json';
 const github = 'https://raw.githubusercontent.com/example/project/main/latest.json';
@@ -22,6 +22,18 @@ function response(url, value, options = {}) {
     url: options.finalUrl ?? url,
     async json() { return value; }
   };
+}
+
+// URL and host policy is shared with the production website module.
+{
+  assert.equal(isHttpsUrl('https://mirror.example/latest.json'), true);
+  assert.equal(isHttpsUrl('https://mirror.example:443/latest.json'), true);
+  assert.equal(isHttpsUrl('https://mirror.example:8443/latest.json'), false);
+  assert.equal(isHttpsUrl('http://mirror.example/latest.json'), false);
+  assert.equal(isValidUpdateHost('cdn.example.net'), true);
+  assert.equal(isValidUpdateHost('cdn.example.net:8443'), false);
+  assert.equal(isValidUpdateHost('cdn.example.net/path'), false);
+  assert.equal(isValidUpdateHost('-invalid.example'), false);
 }
 
 // A stale but otherwise valid domestic manifest must not mask a newer GitHub release.
@@ -124,4 +136,4 @@ function response(url, value, options = {}) {
   assert.equal(attempts.get(github), 1);
 }
 
-console.log('PASS: 5 website update-source routing tests.');
+console.log('PASS: 6 website update-source routing tests.');
