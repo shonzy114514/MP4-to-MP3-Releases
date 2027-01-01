@@ -8,7 +8,10 @@
     "three_platform_format_matrix_and_real_fixture_validation": "pending",
     "production_signed_android_and_windows_update_regression": "pending",
     "vae_engine_probe_plan_execute_validate_recover_and_platform_adapters": "pending",
-    "web_real_large_file_workerfs_threshold_and_output_validation": "approved"
+    "web_real_large_file_workerfs_threshold_and_output_validation": "approved",
+    "web_ffmpeg_0_13_0_package_pair_and_browser_regression": "approved",
+    "web_ffmpeg_0_13_0_complete_corresponding_source_bundle": "pending",
+    "web_custom_audio_only_build_and_codec_minimization": "pending"
   },
   "note": "Do not publish 1.7.0 until the WebAssembly nonfree core is replaced, Windows GPLv3 corresponding sources for all enabled external libraries are packaged, the VAE Engine and platform adapters are implemented and tested, and every remaining format/patent/production-update check is approved with evidence."
 }
