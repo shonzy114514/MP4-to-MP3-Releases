@@ -17,6 +17,30 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Validate workflow YAML and reject duplicate keys
+        run: |
+          python3 -m pip install --disable-pip-version-check --quiet pyyaml
+          python3 - <<'PY'
+          import yaml
+          from pathlib import Path
+
+          class UniqueLoader(yaml.SafeLoader):
+              pass
+
+          def construct_unique_mapping(loader, node, deep=False):
+              mapping = {}
+              for key_node, value_node in node.value:
+                  key = loader.construct_object(key_node, deep=deep)
+                  if key in mapping:
+                      raise ValueError(f"duplicate YAML key: {key}")
+                  mapping[key] = loader.construct_object(value_node, deep=deep)
+              return mapping
+
+          UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_unique_mapping)
+          for workflow in ('.github/workflows/test-android-1.6-update-routing.yml', '.github/workflows/test-update-source-config.yml'):
+              yaml.load(Path(workflow).read_text(encoding='utf-8'), Loader=UniqueLoader)
+              print(f'PASS: {workflow} has valid YAML and no duplicate keys.')
+          PY
       - name: Download and extract current Android source
         env:
           GH_TOKEN: ${{ github.token }}
