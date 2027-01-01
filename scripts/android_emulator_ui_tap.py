@@ -51,6 +51,14 @@ elif selector == "fixture":
         for n in all_nodes:
             if "fixture" in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower():
                 print(n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
+elif selector == "confirm":
+    keywords = ("select", "open", "use", "done", "choose", "选择", "选取", "打开", "完成", "選取", "開啟")
+    nodes = [n for n in all_nodes if n.attrib.get("clickable") == "true" and any(k in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower() for k in keywords)]
+    if not nodes:
+        print("No confirm-selection control found. Picker controls:", file=sys.stderr)
+        for n in all_nodes:
+            if n.attrib.get("text") or n.attrib.get("content-desc"):
+                print(repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("class", ""), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
 elif selector == "roots":
     nodes = [n for n in all_nodes if n.attrib.get("clickable") == "true" and "root" in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower()]
     if not nodes:
@@ -85,6 +93,9 @@ elif selector == "downloads":
 else:
     raise SystemExit("unknown selector: " + selector)
 
+if selector == "fixture" and nodes:
+    n = nodes[index] if 0 <= index < len(nodes) else nodes[0]
+    print("Fixture target:", n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), "clickable=" + n.attrib.get("clickable", ""), file=sys.stderr)
 if index < 0 or index >= len(nodes):
     raise SystemExit(f"UI target {selector}[{index}] not found; {len(nodes)} matching nodes")
 match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", nodes[index].attrib.get("bounds", ""))
