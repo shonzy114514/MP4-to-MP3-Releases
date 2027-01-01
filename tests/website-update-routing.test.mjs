@@ -7,6 +7,7 @@ const trusted = value => {
   try {
     const url = new URL(value);
     return url.protocol === 'https:' &&
+      (url.port === '' || url.port === '443') &&
       (url.hostname === 'mirror.example' || url.hostname === 'raw.githubusercontent.com');
   } catch {
     return false;
@@ -99,4 +100,28 @@ function response(url, value, options = {}) {
   );
 }
 
-console.log('PASS: 4 website update-source routing tests.');
+// Non-standard HTTPS ports are not trusted even when the hostname is otherwise allowed.
+{
+  const attempts = new Map();
+  const selected = await fetchJsonFromSources(
+    [domestic, github],
+    validMetadata,
+    trusted,
+    async url => {
+      attempts.set(url, (attempts.get(url) || 0) + 1);
+      if (url === domestic) {
+        return response(url, {}, { finalUrl: 'https://mirror.example:8443/latest.json' });
+      }
+      return response(url, {
+        versionCode: 15,
+        versionName: '1.6.3',
+        apkUrl: 'https://raw.githubusercontent.com/example/project/apk'
+      });
+    }
+  );
+  assert.equal(selected.versionCode, 15);
+  assert.equal(attempts.get(domestic), 2);
+  assert.equal(attempts.get(github), 1);
+}
+
+console.log('PASS: 5 website update-source routing tests.');
