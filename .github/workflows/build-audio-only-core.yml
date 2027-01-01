@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: audio-only-ffmpeg-wasm-core
@@ -35,16 +35,27 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
-      - name: Check out pinned ffmpeg.wasm build sources
+      - name: Check out pinned ffmpeg.wasm and local source archives
         shell: bash
         run: |
           set -euo pipefail
           UPSTREAM="$RUNNER_TEMP/ffmpeg-wasm"
+          FFMPEG_COMMIT="74e4393595cf2b5857f0da925c4e0dd74ea306e5"
+          LAME_SHA256="9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11"
+          LAME_URL="https://downloads.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz"
           git clone --filter=blob:none https://github.com/ffmpegwasm/ffmpeg.wasm.git "$UPSTREAM"
           git -C "$UPSTREAM" checkout --detach 446408e
           test "$(git -C "$UPSTREAM" rev-parse HEAD)" = "$(git -C "$UPSTREAM" rev-parse 446408e)"
+          git clone --filter=blob:none https://github.com/FFmpeg/FFmpeg.git "$RUNNER_TEMP/ffmpeg-source"
+          git -C "$RUNNER_TEMP/ffmpeg-source" checkout --detach "$FFMPEG_COMMIT"
+          test "$(git -C "$RUNNER_TEMP/ffmpeg-source" rev-parse HEAD)" = "$FFMPEG_COMMIT"
+          git -C "$RUNNER_TEMP/ffmpeg-source" archive --format=tar.gz --prefix="ffmpeg-$FFMPEG_COMMIT/" HEAD > "$UPSTREAM/ffmpeg-9.1-source.tar.gz"
+          curl --fail --location --retry 3 --retry-delay 2 --max-time 180 "$LAME_URL" -o "$UPSTREAM/lame-4.1.tar.gz"
+          printf '%s  %s\n' "$LAME_SHA256" "$UPSTREAM/lame-4.1.tar.gz" | sha256sum -c -
           cp Dockerfile.audio-only "$UPSTREAM/Dockerfile.audio-only"
           echo "UPSTREAM=$UPSTREAM" >> "$GITHUB_ENV"
+          echo "FFMPEG_COMMIT=$FFMPEG_COMMIT" >> "$GITHUB_ENV"
+          echo "LAME_SHA256=$LAME_SHA256" >> "$GITHUB_ENV"
 
       - name: Build pinned audio-only core
         shell: bash
@@ -111,6 +122,7 @@ jobs:
           test -s "$RUNNER_TEMP/wrapper/dist/esm/worker.js"
           echo "WRAPPER_TGZ_PATH=$RUNNER_TEMP/$WRAPPER_TGZ" >> "$GITHUB_ENV"
           cp -a "$RUNNER_TEMP/wrapper/dist/esm/." "$RUNNER_TEMP/site/vendor/ffmpeg/"
+          cp "$RUNNER_TEMP/wrapper/package.json" "$RUNNER_TEMP/site/vendor/ffmpeg/WRAPPER-PACKAGE.json"
           cp "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.js" "$RUNNER_TEMP/site/vendor/ffmpeg/"
           cp "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.wasm" "$RUNNER_TEMP/site/vendor/ffmpeg/"
 
@@ -172,17 +184,15 @@ jobs:
           set -euo pipefail
           SOURCE="$RUNNER_TEMP/audio-core-source"
           ARTIFACTS="$RUNNER_TEMP/audio-core-artifacts"
-          FFMPEG_COMMIT="74e4393595cf2b5857f0da925c4e0dd74ea306e5"
           FFMPEG_WASM_COMMIT="$(git -C "$UPSTREAM" rev-parse HEAD)"
           LAME_SOURCE="$RUNNER_TEMP/audio-core/build-audit/lame"
           mkdir -p "$SOURCE" "$ARTIFACTS"
-          git clone --filter=blob:none https://github.com/FFmpeg/FFmpeg.git "$RUNNER_TEMP/ffmpeg-source"
-          git -C "$RUNNER_TEMP/ffmpeg-source" checkout --detach "$FFMPEG_COMMIT"
-          test "$(git -C "$RUNNER_TEMP/ffmpeg-source" rev-parse HEAD)" = "$FFMPEG_COMMIT"
-          git -C "$UPSTREAM" archive --format=tar.gz --prefix="ffmpeg-wasm-$FFMPEG_WASM_COMMIT/" "$FFMPEG_WASM_COMMIT" > "$SOURCE/ffmpeg-wasm-$FFMPEG_WASM_COMMIT.tar.gz"
-          git -C "$RUNNER_TEMP/ffmpeg-source" archive --format=tar.gz --prefix="ffmpeg-$FFMPEG_COMMIT/" HEAD > "$SOURCE/ffmpeg-$FFMPEG_COMMIT.tar.gz"
+          cp "$UPSTREAM/ffmpeg-9.1-source.tar.gz" "$SOURCE/ffmpeg-$FFMPEG_COMMIT.tar.gz"
+          cp "$UPSTREAM/lame-4.1.tar.gz" "$SOURCE/lame-4.1.tar.gz"
           cp -a "$LAME_SOURCE" "$SOURCE/lame"
           cp Dockerfile.audio-only "$SOURCE/"
+          cp .github/workflows/build-audio-only-core.yml "$SOURCE/"
+          cp THIRD_PARTY_NOTICES.md LICENSE "$SOURCE/"
           cp "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config."* "$SOURCE/"
           cp "$WRAPPER_TGZ_PATH" "$SOURCE/"
           cat > "$SOURCE/BUILD-INFO.txt" <<INFO
@@ -190,19 +200,37 @@ jobs:
           ffmpeg.wasm build glue commit: $FFMPEG_WASM_COMMIT (v0.13.0)
           FFmpeg source commit: $FFMPEG_COMMIT (official tag n9.1)
           LAME source: official LAME 4.1 SourceForge source archive
-          LAME source SHA-256: 9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11
-          Emscripten image: emscripten/emsdk:6.0.10
-          Wrapper package: @ffmpeg/ffmpeg 0.13.0 (MIT)
-          Core configure intent: GPL/version-3/nonfree disabled; libmp3lame plus native MP3/WAV/FLAC encoders; common audio decoders and container demuxers.
-          LAME is an LGPL-licensed project; see the included official source archive and COPYING.
+          LAME source SHA-256: $LAME_SHA256
+          FFmpeg source archive SHA-256: $(sha256sum "$SOURCE/ffmpeg-$FFMPEG_COMMIT.tar.gz" | awk '{print $1}')
+          LAME source archive SHA-256: $(sha256sum "$SOURCE/lame-4.1.tar.gz" | awk '{print $1}')
+          Wrapper package: @ffmpeg/ffmpeg 0.13.0 (MIT); exact npm tarball included
+          Wrapper npm tarball SHA-256: $(sha256sum "$WRAPPER_TGZ_PATH" | awk '{print $1}')
+          Emscripten image: emscripten/emsdk:6.0.10, pinned by digest in Dockerfile.audio-only
+          Core configure intent: GPL/version-3/nonfree disabled; libmp3lame plus native MP3/WAV/FLAC encoders; common audio decoders and container demuxers; libavdevice and libswscale disabled.
+          The complete ffmpeg.wasm source, FFmpeg source, LAME source, build workflow, Dockerfile, config logs, project license and third-party notices are included.
+          LAME is LGPL-licensed and statically linked. The included source/build inputs are intended to permit rebuilding and relinking; verify the applicable LGPL requirements before distribution.
           This is a candidate build report, not a legal opinion. Review the exact configure log, config.mak, source archives, notices, and all enabled components before distribution.
           INFO
           tar -czf "$ARTIFACTS/FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz" -C "$SOURCE" .
           cp -a "$RUNNER_TEMP/audio-core/." "$ARTIFACTS/"
           cp "$SOURCE/BUILD-INFO.txt" "$ARTIFACTS/"
+          tar -tzf "$ARTIFACTS/FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz" > "$RUNNER_TEMP/source-archive-list.txt"
+          for expected in "ffmpeg-wasm-$FFMPEG_WASM_COMMIT.tar.gz" "ffmpeg-$FFMPEG_COMMIT.tar.gz" "lame-4.1.tar.gz" "lame/COPYING" "Dockerfile.audio-only" "build-audio-only-core.yml" "THIRD_PARTY_NOTICES.md" "LICENSE"; do
+            grep -Fq "$expected" "$RUNNER_TEMP/source-archive-list.txt" || { echo "Missing corresponding-source entry: $expected" >&2; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/source-archive-verify"
+          tar -xzf "$ARTIFACTS/FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz" -C "$RUNNER_TEMP/source-archive-verify"
+          test -s "$RUNNER_TEMP/source-archive-verify/Dockerfile.audio-only"
+          test -s "$RUNNER_TEMP/source-archive-verify/build-audio-only-core.yml"
+          test -s "$RUNNER_TEMP/source-archive-verify/THIRD_PARTY_NOTICES.md"
+          test -s "$RUNNER_TEMP/source-archive-verify/LICENSE"
+          tar -tzf "$RUNNER_TEMP/source-archive-verify/ffmpeg-wasm-$FFMPEG_WASM_COMMIT.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/source-archive-verify/ffmpeg-$FFMPEG_COMMIT.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/source-archive-verify/lame-4.1.tar.gz" >/dev/null
           (
             cd "$ARTIFACTS"
             sha256sum esm/ffmpeg-core.js esm/ffmpeg-core.wasm FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz > SHA256SUMS.txt
+            sha256sum --check SHA256SUMS.txt
             {
               echo "Audio-only FFmpeg WASM candidate"
               echo "Core JS bytes: $(wc -c < esm/ffmpeg-core.js)"
@@ -219,3 +247,27 @@ jobs:
             ${{ runner.temp }}/audio-core-artifacts/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Integrate validated 0.13.0 wrapper and audio-only core into the feature branch
+        if: github.ref == 'refs/heads/feature/1.7-foundation'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/ffmpeg
+          cp -a "$RUNNER_TEMP/site/vendor/ffmpeg/." vendor/ffmpeg/
+          cmp -s vendor/ffmpeg/ffmpeg-core.js "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.js"
+          cmp -s vendor/ffmpeg/ffmpeg-core.wasm "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.wasm"
+          grep -q '"version": "0.13.0"' vendor/ffmpeg/WRAPPER-PACKAGE.json
+          test -s vendor/ffmpeg/index.js
+          test -s vendor/ffmpeg/worker.js
+          test -s vendor/ffmpeg/ffmpeg-core.js
+          test -s vendor/ffmpeg/ffmpeg-core.wasm
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/ffmpeg
+          if git diff --cached --quiet; then
+            echo "Vendor files already match the validated candidate."
+          else
+            git commit -m "Integrate validated 1.7 FFmpeg WASM audio core"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
