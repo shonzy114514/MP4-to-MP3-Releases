@@ -189,10 +189,10 @@ jobs:
             adb shell input text 00:00:03
             adb shell input keyevent 4
             sleep 3
-            # The settings screen's conversion button does not move when the time
-            # fields are edited. Reuse its original bounds: a second UiAutomator
-            # dump immediately after closing the soft keyboard is flaky on API 28.
-            adb shell input tap $(python3 scripts/android_emulator_ui_tap.py /tmp/clip-settings-ui.xml button 0)
+            # Retry UI hierarchy capture after dismissing the keyboard; API 28 may
+            # briefly return a null root while the input method is closing.
+            dump_ui /sdcard/clip-ready-ui.xml /tmp/clip-ready-ui.xml
+            adb shell input tap $(python3 scripts/android_emulator_ui_tap.py /tmp/clip-ready-ui.xml button 0)
             sleep 4
             PICKER_UI_READY=0
             for attempt in $(seq 1 10); do
