@@ -57,6 +57,8 @@ jobs:
           test -s "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.wasm"
           test -s "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.mak"
           test -s "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.log"
+          test -s "$RUNNER_TEMP/audio-core/build-audit/lame/lame-4.1.tar.gz"
+          test -s "$RUNNER_TEMP/audio-core/build-audit/lame/COPYING"
 
       - name: Verify the built configuration excludes GPL and nonfree options
         shell: bash
@@ -75,11 +77,11 @@ jobs:
           grep -q 'CONFIG_MATROSKA_DEMUXER=yes' "$CONFIG"
           grep -q 'CONFIG_MPEGTS_DEMUXER=yes' "$CONFIG"
           grep -q 'CONFIG_FILE_PROTOCOL=yes' "$CONFIG"
-          if grep -E -- '--enable-gpl|--enable-nonfree' "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.log"; then
-            echo "::error::The FFmpeg configure log contains a prohibited GPL or nonfree enable flag."
+          if grep -E -- '--enable-gpl|--enable-version3|--enable-nonfree' "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.log"; then
+            echo "::error::The FFmpeg configure log contains a prohibited GPL, version-3, or nonfree enable flag."
             exit 1
           fi
-          echo "PASS: required audio outputs and common container demuxers are enabled; GPL/nonfree flags are absent."
+          echo "PASS: required audio outputs and common container demuxers are enabled; GPL/version-3/nonfree flags are absent."
 
       - name: Download the pinned MIT wrapper package
         shell: bash
@@ -157,25 +159,29 @@ jobs:
           set -euo pipefail
           SOURCE="$RUNNER_TEMP/audio-core-source"
           ARTIFACTS="$RUNNER_TEMP/audio-core-artifacts"
+          FFMPEG_COMMIT="74e4393595cf2b5857f0da925c4e0dd74ea306e5"
+          FFMPEG_WASM_COMMIT="$(git -C "$UPSTREAM" rev-parse HEAD)"
+          LAME_SOURCE="$RUNNER_TEMP/audio-core/build-audit/lame"
           mkdir -p "$SOURCE" "$ARTIFACTS"
           git clone --filter=blob:none https://github.com/FFmpeg/FFmpeg.git "$RUNNER_TEMP/ffmpeg-source"
-          git -C "$RUNNER_TEMP/ffmpeg-source" checkout --detach 74e4393595cf2b5857f0da925c4e0dd74ea306e5
-          git clone --filter=blob:none https://github.com/ffmpegwasm/lame.git "$RUNNER_TEMP/lame-source"
-          git -C "$RUNNER_TEMP/lame-source" checkout --detach 2badea1974ae36cb8312afe99cff1e6b3b5decee
-          git -C "$UPSTREAM" archive --format=tar.gz --prefix=ffmpeg-wasm-446408e/ 446408e > "$SOURCE/ffmpeg-wasm-446408e.tar.gz"
-          git -C "$RUNNER_TEMP/ffmpeg-source" archive --format=tar.gz --prefix=ffmpeg-74e4393/ HEAD > "$SOURCE/ffmpeg-946fcce.tar.gz"
-          git -C "$RUNNER_TEMP/lame-source" archive --format=tar.gz --prefix=lame-2badea1/ HEAD > "$SOURCE/lame-2badea1.tar.gz"
+          git -C "$RUNNER_TEMP/ffmpeg-source" checkout --detach "$FFMPEG_COMMIT"
+          test "$(git -C "$RUNNER_TEMP/ffmpeg-source" rev-parse HEAD)" = "$FFMPEG_COMMIT"
+          git -C "$UPSTREAM" archive --format=tar.gz --prefix="ffmpeg-wasm-$FFMPEG_WASM_COMMIT/" "$FFMPEG_WASM_COMMIT" > "$SOURCE/ffmpeg-wasm-$FFMPEG_WASM_COMMIT.tar.gz"
+          git -C "$RUNNER_TEMP/ffmpeg-source" archive --format=tar.gz --prefix="ffmpeg-$FFMPEG_COMMIT/" HEAD > "$SOURCE/ffmpeg-$FFMPEG_COMMIT.tar.gz"
+          cp -a "$LAME_SOURCE" "$SOURCE/lame"
           cp Dockerfile.audio-only "$SOURCE/"
-          cp "$RUNNER_TEMP/audio-core/build-audit/"* "$SOURCE/"
+          cp "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config."* "$SOURCE/"
           cp "$WRAPPER_TGZ_PATH" "$SOURCE/"
-          cat > "$SOURCE/BUILD-INFO.txt" <<'INFO'
+          cat > "$SOURCE/BUILD-INFO.txt" <<INFO
           Video Audio Extractor 1.7 audio-only FFmpeg WASM candidate
-          ffmpeg.wasm build glue: 446408e
-          FFmpeg source: 946fcce07b6dcd0331c8cc609192aeff5e1924f8 (FFmpeg 9.1)
-          LAME source: 2badea1974ae36cb8312afe99cff1e6b3b5decee
+          ffmpeg.wasm build glue commit: $FFMPEG_WASM_COMMIT (v0.13.0)
+          FFmpeg source commit: $FFMPEG_COMMIT (official tag n9.1)
+          LAME source: official LAME 4.1 SourceForge source archive
+          LAME source SHA-256: 9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11
           Emscripten image: emscripten/emsdk:6.0.10
           Wrapper package: @ffmpeg/ffmpeg 0.13.0 (MIT)
-          Core configure intent: GPL disabled; nonfree disabled; libmp3lame plus native MP3/WAV/FLAC encoders; common audio decoders and container demuxers.
+          Core configure intent: GPL/version-3/nonfree disabled; libmp3lame plus native MP3/WAV/FLAC encoders; common audio decoders and container demuxers.
+          LAME is an LGPL-licensed project; see the included official source archive and COPYING.
           This is a candidate build report, not a legal opinion. Review the exact configure log, config.mak, source archives, notices, and all enabled components before distribution.
           INFO
           tar -czf "$ARTIFACTS/FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz" -C "$SOURCE" .
