@@ -34,16 +34,29 @@ elif selector == "wait":
 elif selector == "gotit":
     nodes = [n for n in all_nodes if (n.attrib.get("text", "").strip().lower() == "got it" or n.attrib.get("content-desc", "").strip().lower() == "got it")]
 elif selector == "fixture":
-    # Prefer the clickable row/ancestor over the filename TextView itself.
-    # Some Android 15 media pickers open a preview when the label is tapped.
+    # In the Android 15 grid picker, the preview icon is a separate clickable
+    # overlay. Resolve the filename to its containing item_root card instead
+    # of accidentally selecting that preview control.
     nodes = []
     seen = set()
     for label in all_nodes:
-        label_text = label.attrib.get("text", "").strip().lower()
-        # Ignore the separate "Preview the file ..." content description;
-        # target only the visible filename text inside the selectable row.
-        if label_text != "android-clip-fixture.mp4":
+        if label.attrib.get("text", "").strip().lower() != "android-clip-fixture.mp4":
             continue
+        candidate = parents.get(label)
+        item_root = None
+        while candidate is not None:
+            resource_id = candidate.attrib.get("resource-id", "")
+            if resource_id.endswith(":id/item_root") and candidate.attrib.get("bounds"):
+                item_root = candidate
+                break
+            candidate = parents.get(candidate)
+        if item_root is not None:
+            if item_root not in seen:
+                seen.add(item_root)
+                nodes.append(item_root)
+            continue
+        # List-mode fallback: use the nearest clickable ancestor of the
+        # visible filename, never a content-description-only preview icon.
         candidate = label
         while candidate is not None and candidate.attrib.get("clickable") != "true":
             candidate = parents.get(candidate)
@@ -51,12 +64,10 @@ elif selector == "fixture":
             seen.add(candidate)
             nodes.append(candidate)
     if not nodes:
-        nodes = [n for n in all_nodes if "android-clip-fixture.mp4" in n.attrib.get("text", "") or "android-clip-fixture.mp4" in n.attrib.get("content-desc", "")]
-    if not nodes:
-        print("Android file row candidates:", file=sys.stderr)
+        print("Android selectable file card not found; fixture-related nodes:", file=sys.stderr)
         for n in all_nodes:
             if "fixture" in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower():
-                print(n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
+                print(n.attrib.get("resource-id", ""), n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
 elif selector == "confirm":
     keywords = ("select", "open", "use", "done", "choose", "选择", "选取", "打开", "完成", "選取", "開啟")
     nodes = [n for n in all_nodes if n.attrib.get("clickable") == "true" and any(k in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower() for k in keywords)]
