@@ -59,6 +59,8 @@ jobs:
           grep -q 'instanceFollowRedirects = false' "$SOURCE"
           grep -q 'isTrustedUpdateUrl(nextUrl.toString(), config)' "$SOURCE"
           grep -q 'redirects <= 5' "$SOURCE"
+          grep -q 'domesticUri.port == -1 || domesticUri.port == 443' "$SOURCE"
+          grep -q 'uri.port != -1 && uri.port != 443' "$SOURCE"
           grep -q 'private fun parseTrustedArtifactUrls(' "$SOURCE"
           grep -q 'private fun isTrustedUpdateUrl(' "$SOURCE"
           grep -q 'latestApkUrls' "$SOURCE"
