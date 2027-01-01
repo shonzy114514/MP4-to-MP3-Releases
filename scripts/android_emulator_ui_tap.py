@@ -29,6 +29,13 @@ elif selector == "button":
             print(n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), file=sys.stderr)
 elif selector == "fixture":
     nodes = [n for n in all_nodes if "android-clip-fixture.mp4" in n.attrib.get("text", "") or "android-clip-fixture.mp4" in n.attrib.get("content-desc", "")]
+elif selector == "roots":
+    nodes = [n for n in all_nodes if n.attrib.get("clickable") == "true" and "root" in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower()]
+    if not nodes:
+        print("Android file-picker root controls:", file=sys.stderr)
+        for n in all_nodes:
+            if n.attrib.get("text") or n.attrib.get("content-desc"):
+                print(repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("class", ""), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
 elif selector == "downloads":
     # Android's SAF picker often exposes the "Downloads" label on a
     # non-clickable TextView while its clickable row is a parent node.
