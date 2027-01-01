@@ -45,11 +45,15 @@ jobs:
           grep -q '不再提醒此版本' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q '稍后提醒' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q '立即更新' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q '网络连接提示：更新下载可能受到 VPN、代理或网络线路影响。' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           test -s project/app/src/main/assets/update-sources.json
           python3 -m json.tool project/app/src/main/assets/update-sources.json >/dev/null
           cp LICENSE project/LICENSE
           cp THIRD_PARTY_NOTICES.md project/THIRD_PARTY_NOTICES.md
           cp -R THIRD_PARTY_LICENSES project/THIRD_PARTY_LICENSES
+
+      - name: Verify 1.7 distribution audit gate
+        run: python3 scripts/verify_1_7_release_gate.py
 
       - uses: actions/setup-java@v4
         with:
@@ -118,6 +122,7 @@ jobs:
         run: |
           cp LICENSE release-assets/LICENSE
           cp THIRD_PARTY_NOTICES.md release-assets/THIRD_PARTY_NOTICES.md
+          cp scripts/apply_android_17_update_dialog.py release-assets/apply_android_17_update_dialog.py
           cp -R THIRD_PARTY_LICENSES release-assets/THIRD_PARTY_LICENSES
           (
             cd project
