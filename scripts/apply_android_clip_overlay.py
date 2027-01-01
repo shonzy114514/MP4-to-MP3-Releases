@@ -191,9 +191,9 @@ source = replace_once(source, """            val mp3Buffer = ByteArray(64 * 1024
             var encodedPcmFrames = 0L
 
             while (!outputDone) {""", "count encoded PCM frames")
-source = replace_once(source, """            logInfo("Clip PCM frames encoded=$encodedPcmFrames; expectedUs=${segmentDurationUs}")
-            val encoder = lame ?: error("未能初始化 MP3 编码器。")
-            val flushed = encoder.flush(mp3Buffer)""", """            require(encodedPcmFrames > 0L) { "所选时间范围内没有可编码的音频数据。" }
+source = replace_once(source, """            val encoder = lame ?: error("未能初始化 MP3 编码器。")
+            val flushed = encoder.flush(mp3Buffer)""", """            logInfo("Clip PCM frames encoded=$encodedPcmFrames; expectedUs=${segmentDurationUs}")
+            require(encodedPcmFrames > 0L) { "所选时间范围内没有可编码的音频数据。" }
             val encoder = lame ?: error("未能初始化 MP3 编码器。")
             val flushed = encoder.flush(mp3Buffer)""", "reject empty clip output")
 source = replace_once(source, """                        outputDone = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
