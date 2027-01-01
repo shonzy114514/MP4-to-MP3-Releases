@@ -126,26 +126,19 @@ else
   fi
   echo "Picker hierarchy before fixture selection:"
   cat /tmp/picker-movies-ui.xml
-  tap_target /tmp/picker-movies-ui.xml fixture 0
 fi
 
+# In the Android 15 grid picker, the thumbnail's separate preview icon opens
+# Google Photos. Long-press the exact filename label to select the file row.
+longpress_target /tmp/picker-movies-ui.xml fixture 0
 sleep 2
-dump_ui /sdcard/picker-after-file-tap-ui.xml /tmp/picker-after-file-tap-ui.xml
-if grep -q 'package="com.google.android.apps.photos"' /tmp/picker-after-file-tap-ui.xml; then
-  echo "File tap opened the Photos preview; returning to the document picker."
-  adb shell input keyevent 4
-  sleep 2
-  dump_ui /sdcard/picker-after-back-ui.xml /tmp/picker-after-back-ui.xml
-  if grep -qi 'text="Select"\|text="Open"\|text="Use"\|text="Done"\|text="选择"\|text="打开"' /tmp/picker-after-back-ui.xml; then
-    tap_target /tmp/picker-after-back-ui.xml confirm 0
-  else
-    echo "No explicit picker confirmation button; long-pressing the fixture row to select it."
-    longpress_target /tmp/picker-after-back-ui.xml fixture 0
-    sleep 2
-    dump_ui /sdcard/picker-selected-ui.xml /tmp/picker-selected-ui.xml
-    tap_target /tmp/picker-selected-ui.xml confirm 0
-  fi
+dump_ui /sdcard/picker-selected-ui.xml /tmp/picker-selected-ui.xml
+if grep -q 'package="com.google.android.apps.photos"' /tmp/picker-selected-ui.xml; then
+  echo "Long-press unexpectedly opened Photos instead of selecting the file." >&2
+  cat /tmp/picker-selected-ui.xml
+  exit 1
 fi
+tap_target /tmp/picker-selected-ui.xml confirm 0
 
 sleep 20
 dump_ui /sdcard/conversion-result-ui.xml /tmp/conversion-result-ui.xml
