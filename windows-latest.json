@@ -1,5 +1,8 @@
 {
-  "changelog": [],
+  "changelog": [
+    "修复拖放导入视频和音频文件。",
+    "优化批量添加与重复文件处理。"
+  ],
   "portableSha256": "4b935f3fc594fc6ba9ee7d33e89a67b562bf7a09ee00e4f1bb5147617d25f472",
   "deltaSha256": "77470ffa8d4a210042dae3b56936fb1e28f40ddea6a38f05c0af7bb6d7524132",
   "deltaFromVersionCode": 3,
