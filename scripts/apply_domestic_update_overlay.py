@@ -187,7 +187,11 @@ helper = '''    private fun loadUpdateSourceConfig(): JSONObject {
         if (uri.port != -1 && uri.port != 443) return false
         val host = uri.host?.lowercase(java.util.Locale.US) ?: return false
         val allowed = mutableSetOf("github.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
-        val domesticHost = Uri.parse(config.optString("domesticManifestUrl", "")).host?.lowercase(java.util.Locale.US)
+        val domesticUri = Uri.parse(config.optString("domesticManifestUrl", ""))
+        val domesticHost = if (
+            domesticUri.scheme.equals("https", ignoreCase = true) &&
+            (domesticUri.port == -1 || domesticUri.port == 443)
+        ) domesticUri.host?.lowercase(java.util.Locale.US) else null
         if (!domesticHost.isNullOrBlank()) allowed.add(domesticHost)
         val artifactHosts = config.optJSONArray("allowedArtifactHosts")
         if (artifactHosts != null) {
