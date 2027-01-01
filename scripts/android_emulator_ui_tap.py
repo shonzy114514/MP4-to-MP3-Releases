@@ -30,7 +30,27 @@ elif selector == "button":
 elif selector == "gotit":
     nodes = [n for n in all_nodes if (n.attrib.get("text", "").strip().lower() == "got it" or n.attrib.get("content-desc", "").strip().lower() == "got it")]
 elif selector == "fixture":
-    nodes = [n for n in all_nodes if "android-clip-fixture.mp4" in n.attrib.get("text", "") or "android-clip-fixture.mp4" in n.attrib.get("content-desc", "")]
+    # Prefer the clickable row/ancestor over the filename TextView itself.
+    # Some Android 15 media pickers open a preview when the label is tapped.
+    nodes = []
+    seen = set()
+    for label in all_nodes:
+        label_text = (label.attrib.get("text", "") + " " + label.attrib.get("content-desc", "")).lower()
+        if "android-clip-fixture.mp4" not in label_text:
+            continue
+        candidate = label
+        while candidate is not None and candidate.attrib.get("clickable") != "true":
+            candidate = parents.get(candidate)
+        if candidate is not None and candidate not in seen and candidate.attrib.get("bounds"):
+            seen.add(candidate)
+            nodes.append(candidate)
+    if not nodes:
+        nodes = [n for n in all_nodes if "android-clip-fixture.mp4" in n.attrib.get("text", "") or "android-clip-fixture.mp4" in n.attrib.get("content-desc", "")]
+    if not nodes:
+        print("Android file row candidates:", file=sys.stderr)
+        for n in all_nodes:
+            if "fixture" in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower():
+                print(n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
 elif selector == "roots":
     nodes = [n for n in all_nodes if n.attrib.get("clickable") == "true" and "root" in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower()]
     if not nodes:
