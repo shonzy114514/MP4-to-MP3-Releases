@@ -183,14 +183,14 @@ helper = '''    private fun loadUpdateSourceConfig(): JSONObject {
     private fun isTrustedUpdateUrl(value: String, config: JSONObject): Boolean {
         val uri = Uri.parse(value)
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
-        val host = uri.host?.lowercase(Locale.US) ?: return false
+        val host = uri.host?.lowercase(java.util.Locale.US) ?: return false
         val allowed = mutableSetOf("github.com", "raw.githubusercontent.com")
-        val domesticHost = Uri.parse(config.optString("domesticManifestUrl", "")).host?.lowercase(Locale.US)
+        val domesticHost = Uri.parse(config.optString("domesticManifestUrl", "")).host?.lowercase(java.util.Locale.US)
         if (!domesticHost.isNullOrBlank()) allowed.add(domesticHost)
         val artifactHosts = config.optJSONArray("allowedArtifactHosts")
         if (artifactHosts != null) {
             for (i in 0 until artifactHosts.length()) {
-                val candidate = artifactHosts.optString(i, "").trim().lowercase(Locale.US)
+                val candidate = artifactHosts.optString(i, "").trim().lowercase(java.util.Locale.US)
                 if (candidate.isNotBlank()) allowed.add(candidate)
             }
         }
