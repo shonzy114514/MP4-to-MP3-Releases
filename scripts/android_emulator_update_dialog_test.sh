@@ -61,6 +61,7 @@ if ! grep -Eq '检查应用更新|Check for updates' "$LOCAL_UI"; then
 fi
 tap_update_button
 wait_for_text '立即更新' 45
+grep -Fq '网络连接提示：更新下载可能受到 VPN、代理或网络线路影响。' "$LOCAL_UI"
 grep -Fq '稍后提醒' "$LOCAL_UI"
 grep -Fq '不再提醒此版本' "$LOCAL_UI"
 
