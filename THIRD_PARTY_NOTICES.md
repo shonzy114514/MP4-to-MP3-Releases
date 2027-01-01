@@ -58,6 +58,21 @@ Upstream references:
 
 The Web audio-only candidate links the official LAME 4.1 LGPL library statically into the FFmpeg WebAssembly core. The candidate source archive now includes the pinned FFmpeg source, pinned ffmpeg.wasm build-glue source, official LAME source archive and extracted source/COPYING, Dockerfile, build workflow, exact FFmpeg configure logs/configuration, wrapper package, project license and third-party notices. The build pipeline also verifies the source archive entries and SHA-256 manifest before integration. These materials are intended to let a recipient rebuild the core after modifying LAME, but the practical relink procedure and the exact LGPLv2.1 Section 6 requirements still need independent review and a reproducible modified-LAME rebuild test. Do not treat the source archive alone as legal approval.
 
+
+
+#### Rebuild/relink procedure included with the candidate sources
+
+The candidate source archive is structured so the complete FFmpeg WebAssembly build can be recreated from local pinned source archives:
+
+1. Extract `FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz`.
+2. Extract the included `ffmpeg-wasm-<commit>.tar.gz` into a clean build-context directory.
+3. Copy the included `Dockerfile.audio-only` into that build context.
+4. Copy the included `ffmpeg-<commit>.tar.gz` to the build-context name `ffmpeg-9.1-source.tar.gz`, and copy `lame-4.1.tar.gz` to the build-context root.
+5. To test a modified LAME library, modify the extracted LAME source, create a replacement `lame-4.1.tar.gz`, and update the expected LAME SHA-256 in the Dockerfile before building.
+6. Rebuild with the pinned Emscripten image and the included Dockerfile, using `docker buildx build --file Dockerfile.audio-only --target exportor --build-arg FFMPEG_ST=yes --output type=local,dest=output .` from the build-context directory.
+
+The exact source commits, Dockerfile, workflow, configuration logs and notices are included in the archive. This is the intended technical relink route, but it has not yet been exercised with a modified LAME source tree; that reproducibility test and legal review remain required before treating the LGPL relinkability gate as approved.
+
 The first fully passing Web audio-only candidate run is [53216640712](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712), artifact [18432761376](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712/artifacts/18432761376). It built FFmpeg 9.1 with GPL/version-3/nonfree disabled, disabled unused libavdevice/libswscale, passed browser MP3/WAV/FLAC conversion, MP3 direct stream-copy, invalid clip rejection and the 134,217,729-byte automatic WORKERFS fixture. This candidate has not been deployed to the production website. A follow-up workflow change in commit [d5c68ae](https://github.com/shonzy114514/MP4-to-MP3-Releases/commit/d5c68aeaafb42cb04ec31def9c5b8988e07f1f00) makes the build use local pinned source archives, validates the extracted corresponding-source package and is designed to integrate the validated wrapper/core into the 1.7 feature branch. That follow-up run has not yet completed.
 
 ## Web 1.7 audio-only FFmpeg candidate
