@@ -101,7 +101,7 @@ jobs:
 
       - name: Generate and verify incremental update from 1.6.0
         run: |
-          curl --fail --location --retry 3 https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.1/Video-Audio-Extractor-1.6.1.apk -o delta-input/Video-Audio-Extractor-1.6.0.apk
+          curl --fail --location --retry 3 https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.0/Video-Audio-Extractor-1.6.0.apk -o delta-input/Video-Audio-Extractor-1.6.0.apk
           curl --fail --location --retry 3 https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0-cli-linux-x86_64.jar -o delta-input/smartappupdates-2.0.0-cli.jar
           echo "5d03c99b25eb62ff5c350f8a67ca2960dc8793967f80611b6fa7a5e8f9d446b0  delta-input/smartappupdates-2.0.0-cli.jar" | sha256sum --check
           java -jar delta-input/smartappupdates-2.0.0-cli.jar diff delta-input/Video-Audio-Extractor-1.6.0.apk release-assets/Video-Audio-Extractor-1.6.1.apk release-assets/v1.6.0-to-v1.6.1.patch
