@@ -24,3 +24,18 @@ The AndroidX dependencies retain their respective upstream licenses and notices.
 The release source archive contains the complete application project, local AAR dependency, this notice, license texts, and the exact pinned LAME wrapper source archive. Build instructions and pinned dependency coordinates are documented in README-1.5.0.md.
 
 This notice is informational and is not a substitute for reviewing upstream license files included in the source package.
+
+## WebAssembly FFmpeg
+
+The web converter vendors the following packages from unpkg at the exact versions used by the application:
+
+- `@ffmpeg/ffmpeg@0.12.10` — the JavaScript wrapper package declares MIT. Its upstream license text is included as `THIRD_PARTY_LICENSES/MIT-ffmpeg-wasm.txt`.
+- `@ffmpeg/core@0.12.6` — this package contains WebAssembly compiled from FFmpeg C code. The npm package metadata declares MIT, while the upstream ffmpeg.wasm FAQ states that the core follows GPL-2.0-or-later and the licenses of FFmpeg and its external libraries. Treat the core as GPL-2.0-or-later for distribution review until the exact 0.12.6 core source and build configuration are pinned and reconciled.
+
+The applicable GPL-2.0 and LGPL-2.1 license texts are included in `THIRD_PARTY_LICENSES/GPL-2.0.txt` and `THIRD_PARTY_LICENSES/LGPL-2.1.txt`. These texts do not replace the need to identify the exact FFmpeg revision, build flags, and every enabled external library. The 1.7 release gate remains open until the corresponding source and license notices for the exact core build are included.
+
+Upstream references:
+- https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.12.10
+- https://unpkg.com/@ffmpeg/core@0.12.6/package.json
+- https://ffmpegwasm.netlify.app/docs/faq/
+- https://ffmpeg.org/legal.html
