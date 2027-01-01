@@ -105,7 +105,9 @@ const fs = require('node:fs');
         if (message.type() === 'error') console.error('STREAM COPY BROWSER ERROR:', text);
       });
       try {
-        await copyPage.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+        const copyUrl = new URL(baseUrl);
+        copyUrl.searchParams.set('debugFFmpeg', '1');
+        await copyPage.goto(copyUrl.toString(), { waitUntil: 'domcontentloaded' });
         await copyPage.locator('#file').setInputFiles(mp3Fixture);
         await copyPage.locator('#output-format').selectOption('mp3');
         await copyPage.locator('#convert').click();
