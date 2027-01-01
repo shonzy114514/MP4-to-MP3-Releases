@@ -43,6 +43,7 @@ jobs:
           grep -q "getManifestSources" index.html
           grep -q "fetchJsonFromSources" index.html
           grep -q "isTrustedUpdateUrl" index.html
+          grep -q "AbortController" index.html
           grep -q "allowedArtifactHosts" index.html
           grep -q "update-sources.json" index.html
           grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json" index.html
