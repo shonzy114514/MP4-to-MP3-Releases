@@ -187,6 +187,7 @@ jobs:
           FFMPEG_WASM_COMMIT="$(git -C "$UPSTREAM" rev-parse HEAD)"
           LAME_SOURCE="$RUNNER_TEMP/audio-core/build-audit/lame"
           mkdir -p "$SOURCE" "$ARTIFACTS"
+          git -C "$UPSTREAM" archive --format=tar.gz --prefix="ffmpeg-wasm-$FFMPEG_WASM_COMMIT/" "$FFMPEG_WASM_COMMIT" > "$SOURCE/ffmpeg-wasm-$FFMPEG_WASM_COMMIT.tar.gz"
           cp "$UPSTREAM/ffmpeg-9.1-source.tar.gz" "$SOURCE/ffmpeg-$FFMPEG_COMMIT.tar.gz"
           cp "$UPSTREAM/lame-4.1.tar.gz" "$SOURCE/lame-4.1.tar.gz"
           cp -a "$LAME_SOURCE" "$SOURCE/lame"
