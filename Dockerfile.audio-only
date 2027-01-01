@@ -28,10 +28,10 @@ WORKDIR /src
 COPY build/lame.sh /src/build.sh
 RUN bash -x /src/build.sh
 
-# FFmpeg 9.0.2 is built without GPL and nonfree components. Only common
+# FFmpeg 9.1 is built without GPL and nonfree components. Only common
 # audio decoders and MP3/WAV/FLAC output encoders are enabled.
 FROM emsdk-base AS ffmpeg-base
-ADD https://github.com/FFmpeg/FFmpeg.git#946fcce07b6dcd0331c8cc609192aeff5e1924f8 /src
+ADD https://github.com/FFmpeg/FFmpeg.git#74e4393595cf2b5857f0da925c4e0dd74ea306e5 /src
 WORKDIR /src
 COPY --from=lame-builder /opt /opt
 
