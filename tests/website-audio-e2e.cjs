@@ -189,8 +189,8 @@ const fs = require('node:fs');
         '-v', 'error', '-show_entries', 'format=duration',
         '-of', 'default=noprint_wrappers=1:nokey=1', largeOutput
       ], { encoding: 'utf8' }).trim());
-      if (!Number.isFinite(largeDuration) || largeDuration < 4.5 || largeDuration > 5.5) {
-        throw new Error('Large-file output duration outside expected ~5 seconds: ' + largeDuration);
+      if (!Number.isFinite(largeDuration) || largeDuration < 19.5 || largeDuration > 20.5) {
+        throw new Error('Large-file output duration outside expected ~20 seconds: ' + largeDuration);
       }
       if (!largeWorkerFsMounted) {
         throw new Error('A real input larger than 128 MiB did not automatically use WORKERFS.');
