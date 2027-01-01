@@ -1,0 +1,75 @@
+# syntax=docker/dockerfile:1.10
+
+# This file is copied into the pinned ffmpeg.wasm source tree by the
+# build-audio-only-core workflow. Keep every source and toolchain input pinned.
+FROM emscripten/emsdk:6.0.10@sha256:e077d54e2b8970575ebc4f185ac1de0b95c05f2b266134d4ba27449af7aebf65 AS emsdk-base
+
+ARG EXTRA_CFLAGS
+ARG EXTRA_LDFLAGS
+ARG FFMPEG_ST=yes
+ENV FFMPEG_ST=${FFMPEG_ST}
+ENV INSTALL_DIR=/opt
+ENV CFLAGS="-I$INSTALL_DIR/include $EXTRA_CFLAGS"
+ENV CXXFLAGS="$CFLAGS"
+ENV LDFLAGS="-L$INSTALL_DIR/lib $CFLAGS $EXTRA_LDFLAGS"
+ENV EM_PKG_CONFIG_PATH=$INSTALL_DIR/lib/pkgconfig:/emsdk/upstream/emscripten/system/lib/pkgconfig
+ENV EM_TOOLCHAIN_FILE=$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake
+ENV PKG_CONFIG_PATH=$EM_PKG_CONFIG_PATH
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends pkg-config autoconf automake libtool ca-certificates git && \
+    rm -rf /var/lib/apt/lists/*
+
+# LAME is the only external codec library in this core. Its exact source
+# revision and LGPL license are included in the corresponding-source bundle.
+FROM emsdk-base AS lame-builder
+ADD https://github.com/ffmpegwasm/lame.git#2badea1974ae36cb8312afe99cff1e6b3b5decee /src
+WORKDIR /src
+COPY build/lame.sh /src/build.sh
+RUN bash -x /src/build.sh
+
+# FFmpeg 9.0.2 is built without GPL and nonfree components. Only common
+# audio decoders and MP3/WAV/FLAC output encoders are enabled.
+FROM emsdk-base AS ffmpeg-base
+ADD https://github.com/FFmpeg/FFmpeg.git#946fcce07b6dcd0331c8cc609192aeff5e1924f8 /src
+WORKDIR /src
+COPY --from=lame-builder /opt /opt
+
+FROM ffmpeg-base AS ffmpeg-builder
+COPY build/ffmpeg.sh /src/build.sh
+RUN bash -x /src/build.sh \
+    --disable-everything \
+    --disable-gpl \
+    --disable-nonfree \
+    --enable-small \
+    --enable-protocol=file \
+    --enable-demuxer=mov,matroska,avi,webm,mpegts,mpeg,flv,asf,ogg,wav,mp3,aac,flac,ac3,ape,amr,rm,caf,aiff,au,mxf,nut,wtv,gxf \
+    --enable-parsers \
+    --enable-decoder=aac,aac_fixed,aac_latm,ac3,ac3_fixed,eac3,alac,ape,flac,mp1,mp2,mp3,mp3float,opus,vorbis,pcm_alaw,pcm_mulaw,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f64le,wmav1,wmav2,wmalossless,wmapro,dca,amrnb,amrwb,adpcm_ima_wav,adpcm_ms,adpcm_yamaha,g722,g726,g726le,g723_1,gsm,gsm_ms,speex,tta,wavpack,truehd,mlp \
+    --enable-encoder=libmp3lame,pcm_s16le,flac \
+    --enable-muxer=mp3,wav,flac \
+    --enable-filter=aresample,atrim,asetpts,aformat \
+    --enable-libmp3lame
+
+# Reuse the pinned upstream ffmpeg.wasm bindings and seven FFmpeg patches,
+# but link only libmp3lame in addition to FFmpeg's own libraries.
+FROM ffmpeg-builder AS ffmpeg-wasm-builder
+COPY patches/ffmpeg /patches
+RUN git apply /patches/*.patch
+COPY src/green /src/src/green
+COPY src/bind /src/src/bind
+COPY build/ffmpeg-wasm.sh /src/build.sh
+ENV FFMPEG_LIBS="-lmp3lame"
+RUN mkdir -p /src/dist/esm && \
+    bash -x /src/build.sh ${FFMPEG_LIBS} -sEXPORT_ES6 -o dist/esm/ffmpeg-core.js && \
+    echo '{"type":"module"}' > dist/esm/package.json
+
+FROM scratch AS exportor
+COPY --from=ffmpeg-wasm-builder /src/dist /dist
+COPY --from=ffmpeg-builder /src/config.log /dist/build-audit/ffmpeg-config.log
+COPY --from=ffmpeg-builder /src/ffbuild/config.mak /dist/build-audit/ffmpeg-config.mak
+COPY --from=ffmpeg-builder /src/config.h /dist/build-audit/ffmpeg-config.h
+COPY --from=ffmpeg-builder /src/COPYING.LGPLv2.1 /dist/build-audit/FFmpeg-COPYING.LGPLv2.1
+COPY --from=ffmpeg-builder /src/COPYING.GPLv2 /dist/build-audit/FFmpeg-COPYING.GPLv2
+COPY --from=lame-builder /src/COPYING /dist/build-audit/LAME-COPYING
+COPY --from=lame-builder /src/LICENSE /dist/build-audit/LAME-LICENSE
