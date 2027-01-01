@@ -73,6 +73,15 @@ RUN sed -i 's@#include "libavutil/libm.h"@#include "libavutil/mathematics.h"@' /
 COPY src/green /src/src/green
 COPY src/bind /src/src/bind
 COPY build/ffmpeg-wasm.sh /src/build.sh
+# The upstream wasm linker script unconditionally links libavdevice and
+# libswscale. They are deliberately disabled in this audio-only build, so
+# remove only those stale link flags while preserving the upstream patch set.
+RUN sed -i \
+      -e '/^[[:space:]]*-Llibavdevice[[:space:]]*$/d' \
+      -e '/^[[:space:]]*-Llibswscale[[:space:]]*$/d' \
+      -e '/^[[:space:]]*-lavdevice[[:space:]]*$/d' \
+      -e '/^[[:space:]]*-lswscale[[:space:]]*$/d' \
+      /src/build.sh
 ENV FFMPEG_LIBS="-lmp3lame"
 RUN mkdir -p /src/dist/esm && \
     bash -x /src/build.sh ${FFMPEG_LIBS} -sEXPORT_ES6 -o dist/esm/ffmpeg-core.js && \
