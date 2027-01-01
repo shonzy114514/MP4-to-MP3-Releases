@@ -191,7 +191,12 @@ jobs:
             for _ in $(seq 1 30); do adb shell find /sdcard -type f -iname '*.mp3' > /tmp/android-mp3-files.txt 2>/dev/null || true; [ -s /tmp/android-mp3-files.txt ] && break; sleep 1; done
             if [ ! -s /tmp/android-mp3-files.txt ]; then adb shell run-as com.shonzy.mp3converter find . -type f -iname '*.mp3' > /tmp/android-mp3-files.txt; fi
             if [ ! -s /tmp/android-mp3-files.txt ]; then cat /tmp/conversion-result-ui.xml; adb logcat -d -s AndroidRuntime:E; echo 'Android conversion did not create an MP3 output.' >&2; exit 1; fi
-            adb pull "$(head -n 1 /tmp/android-mp3-files.txt | tr -d '\r')" /tmp/android-clip-output.mp3
+            MP3_PATH="$(head -n 1 /tmp/android-mp3-files.txt | tr -d '\\r')"
+            if [[ "$MP3_PATH" == /sdcard/* || "$MP3_PATH" == /storage/* ]]; then
+              adb pull "$MP3_PATH" /tmp/android-clip-output.mp3
+            else
+              adb exec-out run-as com.shonzy.mp3converter cat "$MP3_PATH" > /tmp/android-clip-output.mp3
+            fi
             test -s /tmp/android-clip-output.mp3
             python3 -c "import subprocess; d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/android-clip-output.mp3']).decode()); assert 1.5 <= d <= 2.8, f'Expected ~2s Android clip, got {d:.3f}s'; print(f'PASS: Android MediaExtractor/MediaCodec/LAME produced a {d:.2f}s MP3 clip from a real MP4 fixture.')"
             if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then adb logcat -d -s AndroidRuntime:E; exit 1; fi
