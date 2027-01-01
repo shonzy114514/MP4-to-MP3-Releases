@@ -66,6 +66,27 @@ elif selector == "roots":
         for n in all_nodes:
             if n.attrib.get("text") or n.attrib.get("content-desc"):
                 print(repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("class", ""), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
+elif selector == "movies":
+    # Resolve the Movies storage row or its clickable ancestor in SAF.
+    nodes = []
+    seen = set()
+    for label in all_nodes:
+        label_text = (label.attrib.get("text", "") + " " + label.attrib.get("content-desc", "")).strip().lower()
+        if "movie" not in label_text:
+            continue
+        candidate = label
+        while candidate is not None and candidate.attrib.get("clickable") != "true":
+            candidate = parents.get(candidate)
+        if candidate is None:
+            candidate = label
+        if candidate not in seen and candidate.attrib.get("bounds"):
+            seen.add(candidate)
+            nodes.append(candidate)
+    if not nodes:
+        print("Android file-picker Movies controls not found.", file=sys.stderr)
+        for n in all_nodes:
+            if n.attrib.get("text") or n.attrib.get("content-desc"):
+                print(repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("class", ""), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
 elif selector == "downloads":
     # Android's SAF picker often exposes the "Downloads" label on a
     # non-clickable TextView while its clickable row is a parent node.
