@@ -7,14 +7,14 @@ REMOTE_DIR="/sdcard/Movies"
 REMOTE_FIXTURE="$REMOTE_DIR/android-clip-fixture.mp4"
 ADB_BIN="$(command -v adb)"
 adb() {
-  timeout 15s "$ADB_BIN" "$@"
+  timeout 8s "$ADB_BIN" "$@"
 }
 
 dump_ui() {
   local remote_path="$1"
   local local_path="$2"
-  for attempt in $(seq 1 8); do
-    echo "Capturing Android UI hierarchy ($attempt/8): $remote_path"
+  for attempt in $(seq 1 5); do
+    echo "Capturing Android UI hierarchy ($attempt/5): $remote_path"
     adb shell uiautomator dump "$remote_path" >/tmp/uiautomator-dump.log 2>&1 || true
     if adb pull "$remote_path" "$local_path" >/dev/null 2>&1 && grep -q '<hierarchy' "$local_path"; then
       echo "PASS: captured $remote_path"
