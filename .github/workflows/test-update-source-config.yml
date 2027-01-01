@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json
+          import re
           from pathlib import Path
           data = json.loads(Path("update-sources.json").read_text(encoding="utf-8"))
           for section in ("domestic", "github"):
@@ -36,8 +37,9 @@ jobs:
               if not data["github"].get(key, "").startswith("https://raw.githubusercontent.com/"):
                   raise SystemExit(f"GitHub fallback missing for {key}")
           hosts = data.get("allowedArtifactHosts", [])
-          if not isinstance(hosts, list) or any(not isinstance(host, str) or not host.strip() for host in hosts):
-              raise SystemExit("allowedArtifactHosts must be a list of non-empty host names")
+          host_pattern = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
+          if not isinstance(hosts, list) or any(not isinstance(host, str) or not host_pattern.fullmatch(host.strip()) for host in hosts):
+              raise SystemExit("allowedArtifactHosts must contain valid host names without ports or paths")
           print("Update source registry is valid; domestic endpoints remain optional.")
           PY
       - name: Ensure production release metadata remains unchanged
