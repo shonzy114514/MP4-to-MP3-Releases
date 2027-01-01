@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APK="project/app/build/outputs/apk/debug/app-debug.apk"
+APK="${APK_PATH:-project/app/build/outputs/apk/debug/app-debug.apk}"
+SKIP_APK_INSTALL="${SKIP_APK_INSTALL:-false}"
+APP_VERSION_LABEL="${APP_VERSION_LABEL:-Android debug APK}"
 FIXTURE="android-clip-fixture.mp4"
 REMOTE_DIR="/sdcard/Movies"
 REMOTE_FIXTURE="$REMOTE_DIR/android-clip-fixture.mp4"
@@ -48,7 +50,11 @@ longpress_target() {
   adb shell input swipe "$x" "$y" "$x" "$y" 1000
 }
 
-timeout 90s "$ADB_BIN" install "$APK"
+if [ "$SKIP_APK_INSTALL" = "true" ]; then
+  echo "Using the already installed and updated APK: $APK"
+else
+  timeout 90s "$ADB_BIN" install "$APK"
+fi
 ADB_READY=0
 for attempt in $(seq 1 6); do
   if timeout 8s adb wait-for-device; then
@@ -276,4 +282,4 @@ if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then
 fi
 adb shell am force-stop com.shonzy.mp3converter
 adb uninstall com.shonzy.mp3converter
-echo "PASS: Android 1.6.0 debug APK installed, launched, converted a real MP4 clip, and exited without a fatal runtime exception."
+echo "PASS: $APP_VERSION_LABEL launched, converted a real MP4 clip, and exited without a fatal runtime exception."
