@@ -95,6 +95,11 @@ jobs:
             adb install "$APK"
             adb shell monkey -p com.shonzy.mp3converter 1
             sleep 8
+            if ! adb shell pidof com.shonzy.mp3converter >/dev/null; then
+              adb logcat -d -s AndroidRuntime:E
+              echo 'Android app process did not remain alive after launch.' >&2
+              exit 1
+            fi
             if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then
               adb logcat -d -s AndroidRuntime:E
               exit 1
