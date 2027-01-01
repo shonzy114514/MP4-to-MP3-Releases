@@ -42,7 +42,23 @@ if ! adb shell pidof com.shonzy.mp3converter >/dev/null; then
   exit 1
 fi
 
-dump_ui /sdcard/clip-settings-ui.xml /tmp/clip-settings-ui.xml
+CLIP_CONTROLS_READY=0
+for attempt in $(seq 1 10); do
+  dump_ui /sdcard/clip-settings-ui.xml /tmp/clip-settings-ui.xml
+  EDIT_COUNT="$(grep -o 'class="android.widget.EditText"' /tmp/clip-settings-ui.xml | wc -l | tr -d ' ')"
+  if [ "$EDIT_COUNT" -ge 2 ]; then
+    CLIP_CONTROLS_READY=1
+    break
+  fi
+  sleep 2
+done
+if [ "$CLIP_CONTROLS_READY" -ne 1 ]; then
+  cat /tmp/clip-settings-ui.xml
+  adb shell dumpsys activity activities | tail -n 100 || true
+  adb logcat -d -t 500 | tail -n 250 || true
+  echo "Android clip start/end controls did not appear; EditText count=$EDIT_COUNT." >&2
+  exit 1
+fi
 python3 -c "import xml.etree.ElementTree as E; r=E.parse('/tmp/clip-settings-ui.xml').getroot(); n=[x for x in r.iter('node') if 'edittext' in x.attrib.get('class','').lower()]; assert len(n)>=2, 'Expected two clip time inputs'; print('PASS: Android clip start/end controls are visible.')"
 tap_target /tmp/clip-settings-ui.xml edit 0
 adb shell input keyevent 123
