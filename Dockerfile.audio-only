@@ -17,19 +17,24 @@ ENV EM_TOOLCHAIN_FILE=$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscript
 ENV PKG_CONFIG_PATH=$EM_PKG_CONFIG_PATH
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends pkg-config autoconf automake libtool ca-certificates git && \
+    apt-get install -y --no-install-recommends pkg-config autoconf automake libtool ca-certificates git curl && \
     rm -rf /var/lib/apt/lists/*
 
-# LAME is the only external codec library in this core. Its exact source
-# revision and LGPL license are included in the corresponding-source bundle.
+# Use the official LAME source release, not an unverified repackaged fork.
+# SourceForge publishes this exact archive's SHA-256 on the release download page.
 FROM emsdk-base AS lame-builder
-ADD https://github.com/ffmpegwasm/lame.git#2badea1974ae36cb8312afe99cff1e6b3b5decee /src
+ADD --checksum=sha256:9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11 https://downloads.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz /tmp/lame-4.1.tar.gz
 WORKDIR /src
+RUN mkdir -p /src && tar -xzf /tmp/lame-4.1.tar.gz --strip-components=1 -C /src
 COPY build/lame.sh /src/build.sh
-RUN bash -x /src/build.sh
+RUN bash -x /src/build.sh && \
+    mkdir -p /opt/share/licenses/lame && \
+    cp /tmp/lame-4.1.tar.gz /opt/share/licenses/lame/ && \
+    test -f /src/COPYING && cp /src/COPYING /opt/share/licenses/lame/COPYING && \
+    if [ -f /src/LICENSE ]; then cp /src/LICENSE /opt/share/licenses/lame/LICENSE; fi
 
-# FFmpeg 9.1 is built without GPL and nonfree components. Only common
-# audio decoders and MP3/WAV/FLAC output encoders are enabled.
+# FFmpeg 9.1 is built without GPL, LGPLv3-only, and nonfree components.
+# Only selected audio decoders and MP3/WAV/FLAC output encoders are enabled.
 FROM emsdk-base AS ffmpeg-base
 ADD https://github.com/FFmpeg/FFmpeg.git#74e4393595cf2b5857f0da925c4e0dd74ea306e5 /src
 WORKDIR /src
@@ -40,6 +45,7 @@ COPY build/ffmpeg.sh /src/build.sh
 RUN bash -x /src/build.sh \
     --disable-everything \
     --disable-gpl \
+    --disable-version3 \
     --disable-nonfree \
     --enable-small \
     --enable-protocol=file \
@@ -51,11 +57,14 @@ RUN bash -x /src/build.sh \
     --enable-filter=aresample,atrim,asetpts,aformat \
     --enable-libmp3lame
 
-# Reuse the pinned upstream ffmpeg.wasm bindings and seven FFmpeg patches,
-# but link only libmp3lame in addition to FFmpeg's own libraries.
+# Reuse the pinned upstream ffmpeg.wasm bindings and patches. The upstream
+# timeout patch was authored against an earlier FFmpeg include list; FFmpeg
+# 9.1 renamed libavutil/libm.h to libavutil/mathematics.h. Normalize that one
+# patch context before applying the unchanged functional patch series.
 FROM ffmpeg-builder AS ffmpeg-wasm-builder
 COPY patches/ffmpeg /patches
-RUN git apply /patches/*.patch
+RUN sed -i 's@#include "libavutil/libm.h"@#include "libavutil/mathematics.h"@' /patches/0003-fftools-stop-ffmpeg-after-Module.timeout.patch && \
+    git apply /patches/*.patch
 COPY src/green /src/src/green
 COPY src/bind /src/src/bind
 COPY build/ffmpeg-wasm.sh /src/build.sh
@@ -71,5 +80,4 @@ COPY --from=ffmpeg-builder /src/ffbuild/config.mak /dist/build-audit/ffmpeg-conf
 COPY --from=ffmpeg-builder /src/config.h /dist/build-audit/ffmpeg-config.h
 COPY --from=ffmpeg-builder /src/COPYING.LGPLv2.1 /dist/build-audit/FFmpeg-COPYING.LGPLv2.1
 COPY --from=ffmpeg-builder /src/COPYING.GPLv2 /dist/build-audit/FFmpeg-COPYING.GPLv2
-COPY --from=lame-builder /src/COPYING /dist/build-audit/LAME-COPYING
-COPY --from=lame-builder /src/LICENSE /dist/build-audit/LAME-LICENSE
+COPY --from=lame-builder /opt/share/licenses/lame /dist/build-audit/lame
