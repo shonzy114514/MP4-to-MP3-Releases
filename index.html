@@ -103,20 +103,31 @@ $('convert').addEventListener('click',async()=>{
 
 
 // Resolve update metadata from an optional domestic source first, then the GitHub fallback.
+const trustedUpdateHosts=new Set(['github.com','raw.githubusercontent.com']);
 function isHttpsUrl(value){try{return new URL(value).protocol==='https:';}catch{return false;}}
+function isTrustedUpdateUrl(value){
+ try{const url=new URL(value);return url.protocol==='https:'&&trustedUpdateHosts.has(url.host.toLowerCase());}
+ catch{return false;}
+}
 async function getManifestSources(key,defaultGithubUrl){
  const urls=[];
  try{
   const response=await fetch(new URL('./update-sources.json',import.meta.url),{cache:'no-store'});
   if(response.ok){
    const config=await response.json();
+   for(const host of (config?.allowedArtifactHosts||[])){
+    if(typeof host==='string'&&host.trim()) trustedUpdateHosts.add(host.trim().toLowerCase());
+   }
    const domestic=config?.domestic?.[key];
    const github=config?.github?.[key];
-   if(isHttpsUrl(domestic)) urls.push(domestic);
-   if(isHttpsUrl(github)) urls.push(github);
+   if(isHttpsUrl(domestic)){
+    trustedUpdateHosts.add(new URL(domestic).host.toLowerCase());
+    urls.push(domestic);
+   }
+   if(isTrustedUpdateUrl(github)) urls.push(github);
   }
  }catch(error){console.warn('Update source config unavailable; using built-in GitHub fallback:',error);}
- if(isHttpsUrl(defaultGithubUrl)) urls.push(defaultGithubUrl);
+ if(isTrustedUpdateUrl(defaultGithubUrl)) urls.push(defaultGithubUrl);
  return [...new Set(urls)];
 }
 async function fetchJsonFromSources(urls,validate){
@@ -141,7 +152,7 @@ async function fetchJsonFromSources(urls,validate){
  try{
   const meta=await fetchJsonFromSources(
    await getManifestSources('androidManifestUrl','https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json'),
-   value=>Boolean(value?.versionName&&(value?.apkUrl||value?.apkUrls?.length)&&value?.releaseUrl&&isHttpsUrl(value.apkUrl||value.apkUrls[0])&&isHttpsUrl(value.releaseUrl))
+   value=>Boolean(value?.versionName&&(value?.apkUrl||value?.apkUrls?.length)&&value?.releaseUrl&&isTrustedUpdateUrl(value.apkUrl||value.apkUrls[0])&&isTrustedUpdateUrl(value.releaseUrl))
   );
   document.getElementById('android-apk').href=meta.apkUrls?.[0]||meta.apkUrl;
   document.getElementById('android-release').href=meta.releaseUrl;
@@ -158,7 +169,7 @@ async function fetchJsonFromSources(urls,validate){
  try{
   const meta=await fetchJsonFromSources(
    await getManifestSources('windowsManifestUrl','https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json'),
-   value=>Boolean(value?.versionName&&(value?.installerUrl||value?.installerUrls?.length)&&(value?.portableUrl||value?.portableUrls?.length)&&isHttpsUrl(value.installerUrl||value.installerUrls[0])&&isHttpsUrl(value.portableUrl||value.portableUrls[0]))
+   value=>Boolean(value?.versionName&&(value?.installerUrl||value?.installerUrls?.length)&&(value?.portableUrl||value?.portableUrls?.length)&&isTrustedUpdateUrl(value.installerUrl||value.installerUrls[0])&&isTrustedUpdateUrl(value.portableUrl||value.portableUrls[0]))
   );
   document.getElementById('windows-installer').href=meta.installerUrls?.[0]||meta.installerUrl;
   document.getElementById('windows-portable').href=meta.portableUrls?.[0]||meta.portableUrl;
