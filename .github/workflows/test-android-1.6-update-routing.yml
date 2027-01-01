@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-debug:
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -127,17 +127,19 @@ jobs:
           retention-days: 30
       - name: Install and launch the debug APK in an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 34
+          api-level: 28
           emulator-boot-timeout: 600
-          target: google_apis
-          arch: x86_64
+          disable-linux-hw-accel: true
+          target: default
+          arch: x86
           profile: pixel_2
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none
           disable-animations: true
           script: |
-            APK=project/app/build/outputs/apk/debug/app-debug.apk
-            adb install "$APK"
+            adb install project/app/build/outputs/apk/debug/app-debug.apk
             adb shell monkey -p com.shonzy.mp3converter 1
             sleep 8
             if ! adb shell pidof com.shonzy.mp3converter >/dev/null; then
