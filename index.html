@@ -104,7 +104,7 @@ $('convert').addEventListener('click',async()=>{
 
 
 // Resolve update metadata from an optional domestic source first, then the GitHub fallback.
-const trustedUpdateHosts=new Set(['github.com','raw.githubusercontent.com']);
+const trustedUpdateHosts=new Set(['github.com','raw.githubusercontent.com','release-assets.githubusercontent.com','objects.githubusercontent.com']);
 function isHttpsUrl(value){try{return new URL(value).protocol==='https:';}catch{return false;}}
 function isTrustedUpdateUrl(value){
  try{const url=new URL(value);return url.protocol==='https:'&&trustedUpdateHosts.has(url.host.toLowerCase());}
