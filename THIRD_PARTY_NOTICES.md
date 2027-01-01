@@ -81,6 +81,9 @@ The first fully passing Web audio-only candidate run is [53216640712](https://gi
 - FFmpeg: official FFmpeg 9.1 tag commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5`; the candidate configure checks passed with GPL, version-3 and nonfree disabled.
 - External encoder: official LAME 4.1 source archive, SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`; LAME identifies the project as LGPL-licensed.
 - Enabled outputs: MP3 via libmp3lame, WAV/PCM and FLAC; the candidate enables common audio decoders and selected audio/container demuxers, while disabling libavdevice and libswscale.
-- Browser evidence: run [53216640712](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712) passed MP3/WAV/FLAC, MP3 stream-copy, invalid-range rejection and a real 134,217,729-byte MP4 automatically mounted through WORKERFS.
+- Browser evidence: run [53216640712](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712) passed MP3/WAV/FLAC, MP3 stream-copy, invalid-range rejection and a size-padded 134,217,729-byte MP4 fixture with a large `free` box automatically mounted through WORKERFS; this validates the threshold path but not a 128 MiB encoded media payload.
 - Candidate artifact: [FFmpeg-WASM-audio-only-candidate, artifact 18432761376](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712/artifacts/18432761376). This is a CI artifact, not a production deployment or release.
 - The current production site on `main` still serves the older 0.12.6 core until the feature branch integration and production deployment are separately validated.
+
+
+The E2E workflows now add a separate synthetic but fully encoded 20-second MP4 fixture (65 Mbps CBR H.264 video plus two AAC tracks). The fixture was locally measured at 161,539,831 bytes and 20.000 seconds. It remains a pending CI validation until the browser suite confirms automatic WORKERFS extraction and output validation; do not describe the padded fixture as a full large-media throughput benchmark.
