@@ -246,7 +246,7 @@ fi
 # Read that exact path from the visible conversion result instead of searching
 # app-private storage (the export is intentionally not stored there).
 REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/android-clip-fixture.mp3"
-for _ in $(seq 1 30); do
+for _ in $(seq 1 10); do
   if adb shell test -s "$REMOTE_OUTPUT"; then break; fi
   sleep 1
 done
