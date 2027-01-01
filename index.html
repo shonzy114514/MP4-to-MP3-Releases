@@ -254,7 +254,8 @@ $('convert').addEventListener('click',async()=>{
   if(!engine){
    engine=new FFmpeg();
    engine.on('progress',({progress:p})=>progress(5+Math.round(p*90)));
-   engine.on('log',({message})=>{if(message){console.info('[FFmpeg] '+message);status('正在转换音频……')}});
+   const debugConversion=new URLSearchParams(location.search).get('debugFFmpeg')==='1';
+   engine.on('log',({message})=>{if(message){if(debugConversion)console.info('[FFmpeg] '+message);status('正在转换音频……')}});
   }
   if(!engine.loaded){
    // Load every FFmpeg dependency from this GitHub Pages origin.
@@ -283,7 +284,7 @@ $('convert').addEventListener('click',async()=>{
      await engine.mount('WORKERFS',{files:[selected]},inputMountPoint);
      mountedInput=true;
      input=inputMountPoint+'/'+selected.name;
-     console.info('[VAE] WORKERFS input mounted');
+     if(debugConversion)console.info('[VAE] WORKERFS input mounted');
     }catch(mountError){
      try{await engine.deleteDir(inputMountPoint)}catch{}
      if(useWorkerFs){
@@ -310,7 +311,7 @@ $('convert').addEventListener('click',async()=>{
      startTime,endTime
     });
     args=plan.args;
-    console.info('[VAE] plan='+plan.mode+'; codec='+plan.inputAudioCodec);
+    if(debugConversion)console.info('[VAE] plan='+plan.mode+'; codec='+plan.inputAudioCodec);
    }else{
     // Temporary compatibility path for the currently deployed 0.12 wrapper.
     args=buildAudioConversionArgs({input,output,format,startTime,endTime});
@@ -320,7 +321,7 @@ $('convert').addEventListener('click',async()=>{
    if(plan){
     const outputProbe=await probeMedia(output,'output');
     const metadata=validateAudioOutputProbe(outputProbe,plan);
-    console.info('[VAE] output validated codec='+metadata.codec+' duration='+metadata.duration);
+    if(debugConversion)console.info('[VAE] output validated codec='+metadata.codec+' duration='+metadata.duration);
    }
    const data=await engine.readFile(output);
    if(!(data instanceof Uint8Array)||data.byteLength<128)throw new Error('转换引擎未生成有效音频文件。');
