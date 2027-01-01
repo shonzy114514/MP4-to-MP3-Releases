@@ -45,7 +45,39 @@ longpress_target() {
 }
 
 adb install "$APK"
-adb push "$FIXTURE" "$REMOTE_FIXTURE"
+adb wait-for-device
+BOOT_READY=0
+for attempt in $(seq 1 30); do
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+    BOOT_READY=1
+    break
+  fi
+  sleep 2
+done
+[ "$BOOT_READY" -eq 1 ] || { echo "Android emulator storage did not finish booting." >&2; exit 1; }
+
+push_fixture_to() {
+  local directory="$1"
+  local target="$directory/android-clip-fixture.mp4"
+  for attempt in $(seq 1 5); do
+    adb wait-for-device
+    if adb shell mkdir -p "$directory" >/dev/null 2>&1 &&
+       adb push "$FIXTURE" "$directory/" &&
+       adb shell test -s "$target"; then
+      REMOTE_DIR="$directory"
+      REMOTE_FIXTURE="$target"
+      return 0
+    fi
+    echo "Retrying fixture copy to $directory ($attempt/5)." >&2
+    sleep 2
+  done
+  return 1
+}
+
+if ! push_fixture_to /sdcard/Movies; then
+  echo "Movies storage was not writable; falling back to Android Downloads."
+  push_fixture_to /sdcard/Download
+fi
 adb shell ls -l "$REMOTE_FIXTURE"
 # Avoid kicking off a full media-library scan on the API 28 emulator; the Storage Access Framework can browse Movies directly.
 adb shell monkey -p com.shonzy.mp3converter 1
@@ -137,7 +169,29 @@ else
       cat /tmp/picker-storage-ui.xml
       exit 1
     }
-    tap_target /tmp/picker-storage-ui.xml movies 0
+    if [ "$REMOTE_DIR" = "/sdcard/Movies" ]; then
+      # The Movies folder may be below the first viewport in the grid.
+      if ! grep -qi 'Movies' /tmp/picker-storage-ui.xml; then
+        tap_target /tmp/picker-storage-ui.xml listview 0
+        sleep 2
+        dump_ui /sdcard/picker-storage-list-ui.xml /tmp/picker-storage-ui.xml
+      fi
+      for attempt in $(seq 1 8); do
+        if grep -qi 'Movies' /tmp/picker-storage-ui.xml; then break; fi
+        echo "Scrolling Android internal storage to find Movies ($attempt/8)."
+        adb shell input swipe 540 1500 540 650 450
+        sleep 1
+        dump_ui /sdcard/picker-storage-scroll-ui.xml /tmp/picker-storage-ui.xml
+      done
+      grep -qi 'Movies' /tmp/picker-storage-ui.xml || {
+        echo "Movies folder is not visible in Android internal storage after scrolling." >&2
+        cat /tmp/picker-storage-ui.xml
+        exit 1
+      }
+      tap_target /tmp/picker-storage-ui.xml movies 0
+    else
+      tap_target /tmp/picker-storage-ui.xml downloads 0
+    fi
     sleep 3
     dump_ui /sdcard/picker-movies-ui.xml /tmp/picker-movies-ui.xml
   else
