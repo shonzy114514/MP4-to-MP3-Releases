@@ -5,6 +5,10 @@ APK="project/app/build/outputs/apk/debug/app-debug.apk"
 FIXTURE="android-clip-fixture.mp4"
 REMOTE_DIR="/sdcard/Movies"
 REMOTE_FIXTURE="$REMOTE_DIR/android-clip-fixture.mp4"
+ADB_BIN="$(command -v adb)"
+adb() {
+  timeout 15s "$ADB_BIN" "$@"
+}
 
 dump_ui() {
   local remote_path="$1"
@@ -44,7 +48,7 @@ longpress_target() {
   adb shell input swipe "$x" "$y" "$x" "$y" 1000
 }
 
-adb install "$APK"
+timeout 90s "$ADB_BIN" install "$APK"
 ADB_READY=0
 for attempt in $(seq 1 6); do
   if timeout 8s adb wait-for-device; then
