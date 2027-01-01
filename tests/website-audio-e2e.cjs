@@ -16,7 +16,13 @@ const fs = require('node:fs');
   });
 
   try {
-    await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+    const testUrl = new URL(baseUrl);
+    testUrl.searchParams.set('testWorkerFs', '1');
+    let workerFsMounted = false;
+    page.on('console', message => {
+      if (message.text().includes('WORKERFS input mounted')) workerFsMounted = true;
+    });
+    await page.goto(testUrl.toString(), { waitUntil: 'domcontentloaded' });
     await page.locator('#file').setInputFiles(fixture);
     await page.locator('#clip-start').fill('00:00:01');
     await page.locator('#clip-end').fill('00:00:03');
@@ -69,6 +75,8 @@ const fs = require('node:fs');
     await page.waitForFunction(() => document.querySelector('#status')?.textContent?.startsWith('转换失败：'));
     const downloadVisible = await page.locator('#download').evaluate(element => getComputedStyle(element).display !== 'none');
     if (downloadVisible) throw new Error('Invalid reversed clip range unexpectedly exposed a download.');
+    if (!workerFsMounted) throw new Error('The browser conversion did not exercise the WORKERFS input path.');
+    console.log('PASS: large-file input mount (WORKERFS) was exercised in the browser test.');
     console.log('PASS: browser rejects a reversed clip range without exposing an output download.');
   } finally {
     await browser.close();

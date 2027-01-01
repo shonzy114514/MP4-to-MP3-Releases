@@ -49,7 +49,7 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(
 </div>
 <div class="status" id="status" role="status" aria-live="polite">选择视频后即可开始。</div>
 <div class="bar"><span id="progress"></span></div>
-<div class="note">首次转换需要从 CDN 加载转换引擎，耗时取决于网络、视频长度和设备性能。请保持页面开启。大文件可能受设备内存限制。</div>
+<div class="note">首次转换需要从 CDN 加载转换引擎，耗时取决于网络、视频长度和设备性能。大文件输入会使用浏览器文件系统挂载以减少内存复制；输出仍受浏览器内存和设备限制，请保持页面开启。</div>
 </section>
 <section class="downloads" aria-labelledby="android-title">
 <h2 id="android-title">Android APK</h2>
@@ -110,24 +110,54 @@ $('convert').addEventListener('click',async()=>{
   const outputName=buildOutputFileName(selected.name,format);
   const outputConfig=getAudioOutputConfig(format);
   const extension=selected.name.match(/\.[a-z0-9]{1,10}$/i)?.[0]||'.mp4';
-  const input='input_video'+extension,output='converted_audio.'+outputConfig.extension;
-  const args=buildAudioConversionArgs({
-   input,output,format,
-   startTime:$('clip-start').value,
-   endTime:$('clip-end').value
-  });
-  status('正在读取视频并提取音频片段……');
-  await engine.writeFile(input,new Uint8Array(await selected.arrayBuffer()));
-  await engine.exec(args);
-  const data=await engine.readFile(output);
-  const blob=new Blob([data],{type:outputConfig.mimeType});
-  if(outputUrl)URL.revokeObjectURL(outputUrl);
-  outputUrl=URL.createObjectURL(blob);
-  $('download').href=outputUrl;
-  $('download').download=outputName;
-  $('download').style.display='inline-flex';
-  progress(100);status('转换完成！点击“下载 '+format.toUpperCase()+'”保存文件。');
-  await engine.deleteFile(input);await engine.deleteFile(output);
+  const output='converted_audio.'+outputConfig.extension;
+  const inputMountPoint='/input-'+Date.now();
+  const forceWorkerFs=new URLSearchParams(location.search).get('testWorkerFs')==='1';
+  const useWorkerFs=forceWorkerFs||selected.size>=128*1024*1024;
+  let input='input_video'+extension;
+  let mountedInput=false;
+  try{
+   status(useWorkerFs?'正在挂载输入文件，减少内存复制……':'正在读取视频并提取音频片段……');
+   if(useWorkerFs){
+    try{
+     await engine.createDir(inputMountPoint);
+     await engine.mount('WORKERFS',{files:[selected]},inputMountPoint);
+     mountedInput=true;
+     input=inputMountPoint+'/'+selected.name;
+     console.info('[VAE] WORKERFS input mounted');
+    }catch(mountError){
+     try{await engine.deleteDir(inputMountPoint)}catch{}
+     if(forceWorkerFs||selected.size>=128*1024*1024){
+      throw new Error('当前浏览器无法以低内存方式读取该大文件：'+(mountError?.message||String(mountError)));
+     }
+     await engine.writeFile(input,new Uint8Array(await selected.arrayBuffer()));
+    }
+   }else{
+    await engine.writeFile(input,new Uint8Array(await selected.arrayBuffer()));
+   }
+   const args=buildAudioConversionArgs({
+    input,output,format,
+    startTime:$('clip-start').value,
+    endTime:$('clip-end').value
+   });
+   await engine.exec(args);
+   const data=await engine.readFile(output);
+   const blob=new Blob([data],{type:outputConfig.mimeType});
+   if(outputUrl)URL.revokeObjectURL(outputUrl);
+   outputUrl=URL.createObjectURL(blob);
+   $('download').href=outputUrl;
+   $('download').download=outputName;
+   $('download').style.display='inline-flex';
+   progress(100);status('转换完成！点击“下载 '+format.toUpperCase()+'”保存文件。');
+  }finally{
+   if(mountedInput){
+    try{await engine.unmount(inputMountPoint)}catch{}
+    try{await engine.deleteDir(inputMountPoint)}catch{}
+   }else{
+    try{await engine.deleteFile(input)}catch{}
+   }
+   try{await engine.deleteFile(output)}catch{}
+  }
  }catch(e){console.error(e);status('转换失败：'+(e?.message||String(e))+'。请检查网络或更换较小的视频重试。',true);progress(0);}
  finally{busy=false;$('convert').disabled=!selected;$('reset').disabled=false;}
 });
