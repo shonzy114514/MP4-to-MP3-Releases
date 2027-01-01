@@ -2,10 +2,12 @@ name: Build Video Audio Extractor 1.5.1 (verification)
 
 on:
   push:
-    branches: [feature/1.5.1-history-formats-brand]
+    branches: [feature/1.5.1-history-formats-brand, feature/1.6-domestic-update-routing]
     paths:
       - ".github/workflows/build-1.5.1.yml"
       - "source-overrides/1.5.1/**"
+      - "scripts/apply_domestic_update_overlay.py"
+      - "update-sources.json"
       - "source-overrides/1.5.0/apply_settings_patch.py"
       - "source-overrides/1.5.0/apply_license_patch.py"
       - "MP4-to-MP3-Android-1.5.0-native-engine-source.zip"
@@ -42,6 +44,13 @@ jobs:
           grep -q 'formatsLabel.text = text("formats")' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q 'android:label="视频音频提取器"' project/app/src/main/AndroidManifest.xml
           ! grep -q 'AlertDialog.Builder(this).setTitle("转换历史' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          if [ "$GITHUB_REF_NAME" = "feature/1.6-domestic-update-routing" ]; then
+            python3 scripts/apply_domestic_update_overlay.py project
+            grep -q 'private fun fetchLatestUpdateManifest()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+            grep -q 'private fun downloadToVerifiedFile(' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+            grep -q 'private fun isTrustedUpdateUrl(' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+            test -s project/app/src/main/assets/update-sources.json
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
