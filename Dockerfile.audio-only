@@ -77,10 +77,10 @@ RUN mkdir -p /src/dist/esm && \
     echo '{"type":"module"}' > dist/esm/package.json
 
 FROM scratch AS exportor
-COPY --from=ffmpeg-wasm-builder /src/dist /dist
-COPY --from=ffmpeg-builder /src/ffbuild/config.log /dist/build-audit/ffmpeg-config.log
-COPY --from=ffmpeg-builder /src/ffbuild/config.mak /dist/build-audit/ffmpeg-config.mak
-COPY --from=ffmpeg-builder /src/config.h /dist/build-audit/ffmpeg-config.h
-COPY --from=ffmpeg-builder /src/COPYING.LGPLv2.1 /dist/build-audit/FFmpeg-COPYING.LGPLv2.1
-COPY --from=ffmpeg-builder /src/COPYING.GPLv2 /dist/build-audit/FFmpeg-COPYING.GPLv2
-COPY --from=lame-builder /opt/share/licenses/lame /dist/build-audit/lame
+COPY --from=ffmpeg-wasm-builder /src/dist/ /
+COPY --from=ffmpeg-builder /src/ffbuild/config.log /build-audit/ffmpeg-config.log
+COPY --from=ffmpeg-builder /src/ffbuild/config.mak /build-audit/ffmpeg-config.mak
+COPY --from=ffmpeg-builder /src/config.h /build-audit/ffmpeg-config.h
+COPY --from=ffmpeg-builder /src/COPYING.LGPLv2.1 /build-audit/FFmpeg-COPYING.LGPLv2.1
+COPY --from=ffmpeg-builder /src/COPYING.GPLv2 /build-audit/FFmpeg-COPYING.GPLv2
+COPY --from=lame-builder /opt/share/licenses/lame /build-audit/lame
