@@ -102,15 +102,48 @@ $('convert').addEventListener('click',async()=>{
 });
 
 
+// Resolve update metadata from an optional domestic source first, then the GitHub fallback.
+function isHttpsUrl(value){try{return new URL(value).protocol==='https:';}catch{return false;}}
+async function getManifestSources(key,defaultGithubUrl){
+ const urls=[];
+ try{
+  const response=await fetch(new URL('./update-sources.json',import.meta.url),{cache:'no-store'});
+  if(response.ok){
+   const config=await response.json();
+   const domestic=config?.domestic?.[key];
+   const github=config?.github?.[key];
+   if(isHttpsUrl(domestic)) urls.push(domestic);
+   if(isHttpsUrl(github)) urls.push(github);
+  }
+ }catch(error){console.warn('Update source config unavailable; using built-in GitHub fallback:',error);}
+ if(isHttpsUrl(defaultGithubUrl)) urls.push(defaultGithubUrl);
+ return [...new Set(urls)];
+}
+async function fetchJsonFromSources(urls,validate){
+ const failures=[];
+ for(const url of urls){
+  for(let attempt=1;attempt<=2;attempt++){
+   try{
+    const response=await fetch(url,{cache:'no-store'});
+    if(!response.ok) throw new Error('HTTP '+response.status);
+    const value=await response.json();
+    if(!validate(value)) throw new Error('Metadata is incomplete or contains a non-HTTPS URL');
+    return value;
+   }catch(error){failures.push(url+' ('+attempt+'): '+(error?.message||String(error)));}
+  }
+ }
+ throw new Error('所有更新清单源均不可用或内容无效：'+failures.join('；'));
+}
+
 // Populate Android downloads from Android's independent release metadata.
 (async()=>{
  const versionNode=document.getElementById('android-version');
  try{
-  const response=await fetch('https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json',{cache:'no-store'});
-  if(!response.ok) throw new Error('HTTP '+response.status);
-  const meta=await response.json();
-  if(!meta.versionName||!meta.apkUrl||!meta.releaseUrl) throw new Error('Android metadata incomplete');
-  document.getElementById('android-apk').href=meta.apkUrl;
+  const meta=await fetchJsonFromSources(
+   await getManifestSources('androidManifestUrl','https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json'),
+   value=>Boolean(value?.versionName&&(value?.apkUrl||value?.apkUrls?.length)&&value?.releaseUrl&&isHttpsUrl(value.apkUrl||value.apkUrls[0])&&isHttpsUrl(value.releaseUrl))
+  );
+  document.getElementById('android-apk').href=meta.apkUrls?.[0]||meta.apkUrl;
   document.getElementById('android-release').href=meta.releaseUrl;
   versionNode.textContent='最新版本：Android '+meta.versionName+' · '+(Array.isArray(meta.changelog)?meta.changelog.join('；'):'');
  }catch(error){
@@ -123,12 +156,12 @@ $('convert').addEventListener('click',async()=>{
 (async()=>{
  const versionNode=document.getElementById('windows-version');
  try{
-  const response=await fetch('https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json',{cache:'no-store'});
-  if(!response.ok) throw new Error('HTTP '+response.status);
-  const meta=await response.json();
-  if(!meta.versionName||!meta.installerUrl||!meta.portableUrl) throw new Error('Windows metadata incomplete');
-  document.getElementById('windows-installer').href=meta.installerUrl;
-  document.getElementById('windows-portable').href=meta.portableUrl;
+  const meta=await fetchJsonFromSources(
+   await getManifestSources('windowsManifestUrl','https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json'),
+   value=>Boolean(value?.versionName&&(value?.installerUrl||value?.installerUrls?.length)&&(value?.portableUrl||value?.portableUrls?.length)&&isHttpsUrl(value.installerUrl||value.installerUrls[0])&&isHttpsUrl(value.portableUrl||value.portableUrls[0]))
+  );
+  document.getElementById('windows-installer').href=meta.installerUrls?.[0]||meta.installerUrl;
+  document.getElementById('windows-portable').href=meta.portableUrls?.[0]||meta.portableUrl;
   const tag='windows-v'+meta.versionName;
   document.getElementById('windows-release').href='https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/'+tag;
   versionNode.textContent='最新版本：Windows '+meta.versionName+' · '+(Array.isArray(meta.changelog)?meta.changelog.join('；'):'');
