@@ -2,11 +2,19 @@ name: Build Android 1.6 update routing verification
 
 on:
   push:
-    branches: [feature/1.6-domestic-update-routing]
+    branches: [feature/1.6-domestic-update-routing, feature/1.6-android-only, main]
     paths:
       - "scripts/apply_domestic_update_overlay.py"
+      - "scripts/apply_android_clip_overlay.py"
+      - "scripts/android_emulator_ui_tap.py"
+      - "scripts/android_emulator_conversion_test.sh"
+      - "update-sources.json"
       - ".github/workflows/test-android-1.6-update-routing.yml"
   workflow_dispatch:
+
+concurrency:
+  group: android-1.6-emulator-regression
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -17,6 +25,31 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Validate workflow YAML and reject duplicate keys
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check --quiet pyyaml
+          .venv/bin/python - <<'PY'
+          import yaml
+          from pathlib import Path
+
+          class UniqueLoader(yaml.SafeLoader):
+              pass
+
+          def construct_unique_mapping(loader, node, deep=False):
+              mapping = {}
+              for key_node, value_node in node.value:
+                  key = loader.construct_object(key_node, deep=deep)
+                  if key in mapping:
+                      raise ValueError(f"duplicate YAML key: {key}")
+                  mapping[key] = loader.construct_object(value_node, deep=deep)
+              return mapping
+
+          UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_unique_mapping)
+          for workflow in ('.github/workflows/test-android-1.6-update-routing.yml', '.github/workflows/test-update-source-config.yml'):
+              yaml.load(Path(workflow).read_text(encoding='utf-8'), Loader=UniqueLoader)
+              print(f'PASS: {workflow} has valid YAML and no duplicate keys.')
+          PY
       - name: Download and extract current Android source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -28,11 +61,46 @@ jobs:
       - name: Apply 1.6 domestic-first update routing
         run: |
           python3 scripts/apply_domestic_update_overlay.py project
-          grep -q 'private fun fetchLatestUpdateManifest()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
-          grep -q 'private fun startNextFullApkDownload()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
-          grep -q 'private fun downloadToVerifiedFile(' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          python3 scripts/apply_android_clip_overlay.py project
+          SOURCE=project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'private fun fetchLatestUpdateManifest()' "$SOURCE"
+          grep -q 'private fun startNextFullApkDownload()' "$SOURCE"
+          grep -q 'private fun downloadToVerifiedFile(' "$SOURCE"
+          grep -q 'instanceFollowRedirects = false' "$SOURCE"
+          grep -q 'isTrustedUpdateUrl(nextUrl.toString(), config)' "$SOURCE"
+          grep -q 'redirects <= 5' "$SOURCE"
+          grep -q 'domesticUri.port == -1 || domesticUri.port == 443' "$SOURCE"
+          grep -q 'uri.port != -1 && uri.port != 443' "$SOURCE"
+          grep -q 'private fun parseTrustedArtifactUrls(' "$SOURCE"
+          grep -q 'private fun isTrustedUpdateUrl(' "$SOURCE"
+          grep -q 'private fun parseClipSelection()' "$SOURCE"
+          grep -q 'private data class ClipSelection' "$SOURCE"
+          grep -q 'val segmentDurationUs' "$SOURCE"
+          grep -q 'clipStartInput' "$SOURCE"
+          grep -q 'latestApkUrls' "$SOURCE"
+          grep -q 'latestPatchUrls' "$SOURCE"
+          grep -q 'Full APK verification failed; trying the next trusted source' "$SOURCE"
+          grep -q 'installDownloadedApk(uri)' "$SOURCE"
+          grep -q 'Delta update failed; falling back to full APK' "$SOURCE"
+          grep -q 'DownloadManager.STATUS_FAILED' "$SOURCE"
+          grep -q 'manager.remove(downloadId)' "$SOURCE"
+          if grep -q 'URL("https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json")' "$SOURCE"; then
+            echo 'Legacy hard-coded manifest fetch remains in the Android client.' >&2
+            exit 1
+          fi
           test -s project/app/src/main/assets/update-sources.json
           python3 -m json.tool project/app/src/main/assets/update-sources.json > /dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt").read_text(encoding="utf-8").splitlines()
+          for term in ("downloadToVerifiedFile(", "private fun downloadToFile(", "private fun installDownloadedApk(", "downloadFullApkUpdate()", "applyPatch", "startNextFullApkDownload()"):
+              hits = [i for i, line in enumerate(source) if term in line]
+              print(f"--- {term}: {len(hits)} matches ---")
+              for i in hits[:3]:
+                  start, end = max(0, i-12), min(len(source), i+28)
+                  for n in range(start, end):
+                      print(f"{n+1}: {source[n]}")
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,11 +120,64 @@ jobs:
         run: |
           APK=project/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.shonzy.mp3converter' versionCode='9' versionName='1.5.1'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.shonzy.mp3converter' versionCode='10' versionName='1.6.0'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+      - name: Package patched Android source archive
+        run: |
+          cd project
+          zip -qr ../Video-Audio-Extractor-1.6-update-routing-source.zip . -x 'app/build/*' '*/build/*' '.gradle/*' '*/.gradle/*' 'release.keystore'
+          unzip -t ../Video-Audio-Extractor-1.6-update-routing-source.zip
+
       - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('project/app/build/outputs/apk/debug/app-debug.apk') != '' && hashFiles('Video-Audio-Extractor-1.6-update-routing-source.zip') != ''
         with:
           name: Android-1.6-update-routing-debug-verification
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            project/app/build/outputs/apk/debug/app-debug.apk
+            Video-Audio-Extractor-1.6-update-routing-source.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+      - name: Prepare real MP4 fixture for emulator conversion
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i testsrc2=size=320x240:rate=24 \
+            -f lavfi -i sine=frequency=440:sample_rate=44100 \
+            -t 8 -map 0:v:0 -map 1:a:0 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart \
+            android-clip-fixture.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 android-clip-fixture.mp4
+      - name: Enable KVM and report runner capacity
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          echo "Runner CPU capacity:"
+          nproc
+          echo "Runner memory capacity:"
+          free -h
+          echo "KVM device:"
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            ls -l /dev/kvm
+            echo "PASS: KVM is readable and writable."
+          else
+            ls -l /dev/kvm || true
+            echo "::error::KVM is unavailable; refusing to run the emulator in extremely slow software-only mode."
+            exit 1
+          fi
+      - name: Install and launch the debug APK in an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          emulator-boot-timeout: 600
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -memory 8192 -cores 4 -camera-back none
+          disable-linux-hw-accel: false
+          disable-animations: true
+          script: |
+            bash scripts/android_emulator_conversion_test.sh
