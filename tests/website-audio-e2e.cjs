@@ -30,6 +30,7 @@ const fs = require('node:fs');
   try {
     const testUrl = new URL(baseUrl);
     testUrl.searchParams.set('testWorkerFs', '1');
+    testUrl.searchParams.set('debugFFmpeg', '1');
     let workerFsMounted = false;
     page.on('console', message => {
       if (message.text().includes('WORKERFS input mounted')) workerFsMounted = true;
