@@ -45,10 +45,21 @@ longpress_target() {
 }
 
 adb install "$APK"
-adb wait-for-device
+ADB_READY=0
+for attempt in $(seq 1 6); do
+  if timeout 20s adb wait-for-device; then
+    ADB_READY=1
+    break
+  fi
+  echo "ADB is not ready; restarting the daemon ($attempt/6)." >&2
+  adb kill-server >/dev/null 2>&1 || true
+  adb start-server >/dev/null 2>&1 || true
+  sleep 2
+done
+[ "$ADB_READY" -eq 1 ] || { echo "ADB did not connect to the Android emulator." >&2; exit 1; }
 BOOT_READY=0
 for attempt in $(seq 1 30); do
-  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+  if [ "$(timeout 10s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
     BOOT_READY=1
     break
   fi
@@ -60,7 +71,12 @@ push_fixture_to() {
   local directory="$1"
   local target="$directory/android-clip-fixture.mp4"
   for attempt in $(seq 1 5); do
-    adb wait-for-device
+    if ! timeout 20s adb wait-for-device; then
+      adb kill-server >/dev/null 2>&1 || true
+      adb start-server >/dev/null 2>&1 || true
+      sleep 2
+      continue
+    fi
     if adb shell mkdir -p "$directory" >/dev/null 2>&1 &&
        adb push "$FIXTURE" "$directory/" &&
        adb shell test -s "$target"; then
