@@ -143,24 +143,22 @@ jobs:
             -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \
             -movflags +faststart "$RUNNER_TEMP/website-fixture.mp4"
           ffmpeg -hide_banner -loglevel error -i "$RUNNER_TEMP/website-fixture.mp4" -map 0:a:0 -vn -c:a libmp3lame -q:a 2 "$RUNNER_TEMP/website-mp3-fixture.mp3"
-          python3 - <<'PY'
-          import os
-          import shutil
-          import struct
-          source = os.environ["RUNNER_TEMP"] + "/website-fixture.mp4"
-          target = os.environ["RUNNER_TEMP"] + "/website-large-fixture.mp4"
-          target_size = 128 * 1024 * 1024 + 1
-          with open(source, "rb") as src, open(target, "wb") as dst:
-              shutil.copyfileobj(src, dst)
-              base_size = dst.tell()
-              free_box_size = target_size - base_size
-              if free_box_size < 8 or free_box_size > 0xffffffff:
-                  raise SystemExit("Unable to create a valid MP4 free box at the required size")
-              dst.write(struct.pack(">I4s", free_box_size, b"free"))
-              dst.flush()
-              os.ftruncate(dst.fileno(), target_size)
-          print(f"Created large MP4 fixture: {os.path.getsize(target)} bytes")
-          PY
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i testsrc2=size=640x360:rate=30 \
+            -f lavfi -i sine=frequency=440:sample_rate=44100 \
+            -f lavfi -i sine=frequency=880:sample_rate=44100 \
+            -t 20 -map 0:v:0 -map 1:a:0 -map 2:a:0 \
+            -c:v libx264 -preset ultrafast -tune zerolatency \
+            -b:v 65M -minrate 65M -maxrate 65M -bufsize 130M \
+            -x264-params nal-hrd=cbr:force-cfr=1 \
+            -pix_fmt yuv420p -c:a aac -b:a 128k -shortest \
+            -movflags +faststart "$RUNNER_TEMP/website-large-fixture.mp4"
+          LARGE_BYTES="$(stat -c%s "$RUNNER_TEMP/website-large-fixture.mp4")"
+          if [ "$LARGE_BYTES" -lt $((128 * 1024 * 1024)) ]; then
+            echo "::error::The encoded large-media fixture did not reach the 128 MiB WORKERFS threshold: $LARGE_BYTES bytes."
+            exit 1
+          fi
+          echo "Created encoded 20-second large-media MP4: $LARGE_BYTES bytes"
 
       - name: Run browser conversion tests against the custom core
         shell: bash
