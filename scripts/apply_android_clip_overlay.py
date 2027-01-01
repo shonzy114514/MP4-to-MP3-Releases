@@ -230,7 +230,20 @@ anchor = """                "formats" to listOf("支持 MP4、3GP、MKV、WebM�
 replacement = anchor + """
                 "clipStart" to listOf("开始时间", "開始時間", "Clip start", "開始時刻", "시작 시간", "Début", "Start", "Inicio", "Начало", "Início"),
                 "clipEnd" to listOf("结束时间", "結束時間", "Clip end", "終了時刻", "종료 시간", "Fin", "Ende", "Fin", "Конец", "Fim"),
-                "clipHint" to listOf("格式 HH:MM:SS；结束时间留空表示提取到结尾。", "格式 HH:MM:SS；結束時間留空表示提取至結尾。", "Use HH:MM:SS; leave end time blank to extract to the end.", "HH:MM:SS形式。終了時刻を空欄にすると最後まで抽出します。", "HH:MM:SS 형식이며 종료 시간을 비우면 끝까지 추출합니다.", "Format HH:MM:SS ; laissez la fin vide pour extraire jusqu’au bout.", "Format HH:MM:SS; Endzeit leer lassen, um bis zum Ende zu extrahieren.", "Formato HH:MM:SS; deja el final vacío para extraer hasta el final.", "Формат ЧЧ:ММ:СС; оставьте конец пустым для извлечения до конца.", "Formato HH:MM:SS; deixe o fim vazio para extrair até o final."),"""
+                "clipHint" to listOf("格式 HH:MM:SS；结束时间留空表示提取到结尾。", "格式 HH:MM:SS；結束時間留空表示提取至結尾。", "Use HH:MM:SS; leave end time blank to extract to the end.", "HH:MM:SS形式。終了時刻を空欄にすると最後まで抽出します。", "HH:MM:SS 형식이며 종료 시간을 비우면 끝까지 추출합니다.", "Format HH:MM:SS ; laissez la fin vide pour extraire jusqu’au bout.", "Format HH:MM:SS; Endzeit leer lassen, um bis zum Ende zu extrahieren.", "Formato HH:MM:SS; deja el final vacío para extraer hasta el final.", "Формат ЧЧ:ММ:СС; оставьте конец пустым для извлечения до конца.", "Formato HH:MM:SS; deixe o fim vazio para extrair até o final."),
+                "tutorial" to listOf("使用教程", "使用教學", "How to use", "使い方", "사용 방법", "Guide d’utilisation", "Anleitung", "Cómo usar", "Как использовать", "Como usar"),
+                "tutorialBody" to listOf(
+                    "1. 选择一个受支持的视频文件。\\n2. 按需设置开始和结束时间。\\n3. 点击“选择视频并提取音频”。\\n4. 完成后，在上方“转换结果”区域预览音频或查看文件位置。",
+                    "1. 選擇支援的影片檔案。\\n2. 可按需要設定開始與結束時間。\\n3. 點選「選擇影片並提取音訊」。\\n4. 完成後，在上方「轉換結果」區域預覽音訊或查看檔案位置。",
+                    "1. Select a supported video file.\\n2. Set start and end times if needed.\\n3. Tap “Select video and extract audio”.\\n4. When finished, preview the audio or view its location in the Conversion result section above.",
+                    "1. 対応している動画ファイルを選択します。\\n2. 必要に応じて開始・終了時刻を設定します。\\n3. 「動画を選択して音声を抽出」をタップします。\\n4. 完了後、上の「変換結果」で音声を再生するか保存場所を確認します。",
+                    "1. 지원되는 동영상 파일을 선택합니다.\\n2. 필요하면 시작 및 종료 시간을 설정합니다.\\n3. “동영상 선택 및 오디오 추출”을 누릅니다.\\n4. 완료되면 위의 변환 결과에서 오디오를 미리 듣거나 파일 위치를 확인합니다.",
+                    "1. Sélectionnez un fichier vidéo pris en charge.\\n2. Définissez les heures de début et de fin si nécessaire.\\n3. Touchez « Choisir une vidéo et extraire l’audio ».\\n4. Une fois terminé, préécoutez l’audio ou consultez son emplacement dans la section Résultat ci-dessus.",
+                    "1. Wählen Sie eine unterstützte Videodatei aus.\\n2. Legen Sie bei Bedarf Start- und Endzeit fest.\\n3. Tippen Sie auf „Video auswählen und Audio extrahieren“.\\n4. Spielen Sie anschließend im Bereich „Ergebnis“ oben die Audiodatei ab oder öffnen Sie ihren Speicherort.",
+                    "1. Selecciona un archivo de vídeo compatible.\\n2. Ajusta el inicio y el final si lo necesitas.\\n3. Pulsa «Seleccionar vídeo y extraer audio».\\n4. Al terminar, previsualiza el audio o consulta su ubicación en la sección Resultado de arriba.",
+                    "1. Выберите поддерживаемый видеофайл.\\n2. При необходимости задайте начало и конец.\\n3. Нажмите «Выбрать видео и извлечь аудио».\\n4. После завершения прослушайте аудио или откройте его расположение в разделе «Результат» выше.",
+                    "1. Selecione um ficheiro de vídeo compatível.\\n2. Defina o início e o fim, se necessário.\\n3. Toque em “Selecionar vídeo e extrair áudio”.\\n4. No fim, pré-visualize o áudio ou consulte a localização na secção Resultado acima."
+                ),"""
 source = replace_once(source, anchor, replacement, "clip translations")
 source = replace_once(source, """        formatsLabel.text = text("formats")
         clipStartLabel.text = text("clipStart")
