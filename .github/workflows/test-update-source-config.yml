@@ -53,3 +53,35 @@ jobs:
           grep -q "windows-portable-backup" index.html
           grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json" index.html
           grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json" index.html
+      - name: Syntax-check website module and verify unique download controls
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          matches = re.findall(r'<script type="module">([\\s\\S]*?)</script>', html)
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one module script, found {len(matches)}")
+          Path("/tmp/website-module.js").write_text(matches[0], encoding="utf-8")
+
+          class IdChecker(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key == "id":
+                          if value in self.ids:
+                              raise SystemExit(f"Duplicate HTML id: {value}")
+                          self.ids.add(value)
+
+          checker = IdChecker()
+          checker.feed(html)
+          for required in ("android-apk-backup", "windows-installer-backup", "windows-portable-backup"):
+              if required not in checker.ids:
+                  raise SystemExit(f"Missing backup download control: {required}")
+          print("Website module extracted; download control IDs are unique.")
+          PY
+          node --check /tmp/website-module.js
