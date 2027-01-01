@@ -156,7 +156,7 @@ jobs:
           target: default
           arch: x86
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -camera-back none
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 2048 -cores 2 -camera-back none
           disable-animations: true
           script: |
             adb install project/app/build/outputs/apk/debug/app-debug.apk
