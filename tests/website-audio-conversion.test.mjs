@@ -3,7 +3,9 @@ import {
   buildAudioConversionArgs,
   buildOutputFileName,
   getAudioOutputConfig,
-  parseClipTime
+  parseClipTime,
+  planAudioExtraction,
+  validateAudioOutputProbe
 } from '../audio-conversion.js';
 
 assert.equal(parseClipTime('00:00:00'), 0);
@@ -37,6 +39,52 @@ const flac = buildAudioConversionArgs({
   startTime: '00:01:00'
 });
 assert.deepEqual(flac, ['-ss', '60', '-i', 'input_video.mkv', '-map', '0:a:0', '-vn', '-codec:a', 'flac', 'output.flac']);
+
+
+const copyMp3 = planAudioExtraction({
+  input: 'source.mp3', output: 'copy.mp3', format: 'mp3',
+  inputAudioCodec: 'mp3', inputDuration: 12.5
+});
+assert.equal(copyMp3.mode, 'stream-copy');
+assert.deepEqual(copyMp3.args, ['-i', 'source.mp3', '-map', '0:a:0', '-vn', '-codec:a', 'copy', 'copy.mp3']);
+assert.equal(copyMp3.expectedDuration, 12.5);
+
+const copyWav = planAudioExtraction({
+  input: 'source.wav', output: 'copy.wav', format: 'wav',
+  inputAudioCodec: 'pcm_s24le', inputDuration: 8
+});
+assert.equal(copyWav.mode, 'stream-copy');
+
+const transcodeAac = planAudioExtraction({
+  input: 'source.mp4', output: 'audio.mp3', format: 'mp3',
+  inputAudioCodec: 'aac', inputDuration: 10
+});
+assert.equal(transcodeAac.mode, 'transcode');
+assert.equal(transcodeAac.args.includes('libmp3lame'), true);
+
+const clippedMp3 = planAudioExtraction({
+  input: 'source.mp3', output: 'clip.mp3', format: 'mp3',
+  inputAudioCodec: 'mp3', inputDuration: 12.5,
+  startTime: '00:00:02', endTime: '00:00:07'
+});
+assert.equal(clippedMp3.mode, 'transcode');
+assert.equal(clippedMp3.expectedDuration, 5);
+
+const validated = validateAudioOutputProbe({
+  format: { duration: '5.02' },
+  streams: [{ codec_type: 'audio', codec_name: 'mp3', channels: 1, sample_rate: '44100' }]
+}, clippedMp3);
+assert.equal(validated.codec, 'mp3');
+assert.equal(validated.channels, 1);
+assert.equal(validated.sampleRate, 44100);
+assert.throws(() => validateAudioOutputProbe({
+  format: { duration: '5.02' },
+  streams: [{ codec_type: 'audio', codec_name: 'aac' }]
+}, clippedMp3), /编码与所选格式不一致/);
+assert.throws(() => validateAudioOutputProbe({
+  format: { duration: '20' },
+  streams: [{ codec_type: 'audio', codec_name: 'mp3' }]
+}, clippedMp3), /时长与预期不符/);
 
 assert.equal(buildOutputFileName('concert.final.mp4', 'flac'), 'concert.final.flac');
 assert.throws(() => parseClipTime('99:99:99'), /剪辑时间无效/);
