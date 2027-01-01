@@ -53,3 +53,7 @@ Upstream references:
 - The official LAME project identifies LAME as LGPL-licensed. The exact source archive and its `COPYING` file are included in each candidate corresponding-source bundle.
 - The candidate build disables LAME's optional mpg123 decoder because FFmpeg performs input decoding; only the MP3 encoder library is required.
 - These are candidate build inputs only. They have not replaced the production Web or Windows binaries until their full build, conversion tests, source-bundle checks and release-gate review pass.
+
+### LAME 4.1 static-link review required
+
+The Web audio-only candidate links the official LAME 4.1 LGPL library statically into the FFmpeg WebAssembly core. The pinned source archive and COPYING file are included in the candidate build audit, but the current artifact recipe does not yet demonstrate a complete relinking path for a modified LAME library. Before distribution, provide and verify suitable relink materials (including relevant application object files and exact link instructions) or use a compliant shared/side-module strategy. The LAME source archive by itself is not treated as sufficient proof of LGPL compliance. This remains a pending 1.7 release-gate item.
