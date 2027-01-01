@@ -151,8 +151,8 @@ jobs:
             if ! adb shell pidof com.shonzy.mp3converter >/dev/null; then adb logcat -d -s AndroidRuntime:E; echo 'Android app process did not remain alive after launch.' >&2; exit 1; fi
             adb shell uiautomator dump /sdcard/clip-settings-ui.xml >/dev/null
             adb pull /sdcard/clip-settings-ui.xml /tmp/clip-settings-ui.xml >/dev/null
-            grep -q '开始时间' /tmp/clip-settings-ui.xml
-            grep -q '结束时间' /tmp/clip-settings-ui.xml
+            grep -Eq '开始时间|Clip start' /tmp/clip-settings-ui.xml
+            grep -Eq '结束时间|Clip end' /tmp/clip-settings-ui.xml
             grep -q '00:00:00' /tmp/clip-settings-ui.xml
             echo 'PASS: Android clip start/end controls are visible in the emulator UI.'
             if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then adb logcat -d -s AndroidRuntime:E; exit 1; fi
