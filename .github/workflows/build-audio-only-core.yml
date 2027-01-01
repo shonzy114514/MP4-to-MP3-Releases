@@ -81,7 +81,7 @@ jobs:
           grep -Fxq 'CONFIG_MATROSKA_DEMUXER=yes' "$CONFIG"
           grep -Fxq 'CONFIG_MPEGTS_DEMUXER=yes' "$CONFIG"
           grep -Fxq 'CONFIG_FILE_PROTOCOL=yes' "$CONFIG"
-grep -Fxq 'CONFIG_PIPE_PROTOCOL=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_PIPE_PROTOCOL=yes' "$CONFIG"
           if grep -E -- '--enable-gpl|--enable-version3|--enable-nonfree' "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.log"; then
             echo "::error::The FFmpeg configure log contains a prohibited GPL, version-3, or nonfree enable flag."
             exit 1
