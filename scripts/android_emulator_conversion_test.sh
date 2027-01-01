@@ -100,9 +100,20 @@ else
   else
     cp /tmp/picker-ui.xml /tmp/picker-roots-ui.xml
   fi
-  tap_target /tmp/picker-roots-ui.xml movies 0
-  sleep 3
-  dump_ui /sdcard/picker-movies-ui.xml /tmp/picker-movies-ui.xml
+  # The Android 15 picker root drawer exposes the emulator's internal storage
+  # as "sdk_gphone64_x86_64"; enter it before selecting the Movies directory.
+  if grep -q 'sdk_gphone64_x86_64' /tmp/picker-roots-ui.xml; then
+    tap_target /tmp/picker-roots-ui.xml storage 0
+    sleep 3
+    dump_ui /sdcard/picker-storage-ui.xml /tmp/picker-storage-ui.xml
+    tap_target /tmp/picker-storage-ui.xml movies 0
+    sleep 3
+    dump_ui /sdcard/picker-movies-ui.xml /tmp/picker-movies-ui.xml
+  else
+    tap_target /tmp/picker-roots-ui.xml downloads 0
+    sleep 3
+    dump_ui /sdcard/picker-movies-ui.xml /tmp/picker-movies-ui.xml
+  fi
   echo "Picker hierarchy before fixture selection:"
   cat /tmp/picker-movies-ui.xml
   tap_target /tmp/picker-movies-ui.xml fixture 0
