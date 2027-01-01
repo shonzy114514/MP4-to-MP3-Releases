@@ -159,11 +159,11 @@ jobs:
           ARTIFACTS="$RUNNER_TEMP/audio-core-artifacts"
           mkdir -p "$SOURCE" "$ARTIFACTS"
           git clone --filter=blob:none https://github.com/FFmpeg/FFmpeg.git "$RUNNER_TEMP/ffmpeg-source"
-          git -C "$RUNNER_TEMP/ffmpeg-source" checkout --detach 946fcce07b6dcd0331c8cc609192aeff5e1924f8
+          git -C "$RUNNER_TEMP/ffmpeg-source" checkout --detach 74e4393595cf2b5857f0da925c4e0dd74ea306e5
           git clone --filter=blob:none https://github.com/ffmpegwasm/lame.git "$RUNNER_TEMP/lame-source"
           git -C "$RUNNER_TEMP/lame-source" checkout --detach 2badea1974ae36cb8312afe99cff1e6b3b5decee
           git -C "$UPSTREAM" archive --format=tar.gz --prefix=ffmpeg-wasm-446408e/ 446408e > "$SOURCE/ffmpeg-wasm-446408e.tar.gz"
-          git -C "$RUNNER_TEMP/ffmpeg-source" archive --format=tar.gz --prefix=ffmpeg-946fcce/ HEAD > "$SOURCE/ffmpeg-946fcce.tar.gz"
+          git -C "$RUNNER_TEMP/ffmpeg-source" archive --format=tar.gz --prefix=ffmpeg-74e4393/ HEAD > "$SOURCE/ffmpeg-946fcce.tar.gz"
           git -C "$RUNNER_TEMP/lame-source" archive --format=tar.gz --prefix=lame-2badea1/ HEAD > "$SOURCE/lame-2badea1.tar.gz"
           cp Dockerfile.audio-only "$SOURCE/"
           cp "$RUNNER_TEMP/audio-core/build-audit/"* "$SOURCE/"
@@ -171,7 +171,7 @@ jobs:
           cat > "$SOURCE/BUILD-INFO.txt" <<'INFO'
           Video Audio Extractor 1.7 audio-only FFmpeg WASM candidate
           ffmpeg.wasm build glue: 446408e
-          FFmpeg source: 946fcce07b6dcd0331c8cc609192aeff5e1924f8 (FFmpeg 9.0.2)
+          FFmpeg source: 946fcce07b6dcd0331c8cc609192aeff5e1924f8 (FFmpeg 9.1)
           LAME source: 2badea1974ae36cb8312afe99cff1e6b3b5decee
           Emscripten image: emscripten/emsdk:6.0.10
           Wrapper package: @ffmpeg/ffmpeg 0.13.0 (MIT)
