@@ -353,6 +353,85 @@ source = source.replace(
     1
 )
 
+old_download_method = '''    private fun downloadToFile(url: String, destination: File, onProgress: (Long, Long) -> Unit) {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 60000
+            requestMethod = "GET"
+            instanceFollowRedirects = true
+        }
+        try {
+            require(connection.responseCode == HttpURLConnection.HTTP_OK) { "补丁服务器返回 HTTP ${connection.responseCode}" }
+            val total = connection.contentLengthLong
+            connection.inputStream.buffered().use { input ->
+                FileOutputStream(destination).buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        done += count
+                        onProgress(done, total)
+                    }
+                    output.flush()
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }'''
+new_download_method = '''    private fun downloadToFile(url: String, destination: File, onProgress: (Long, Long) -> Unit) {
+        val config = loadUpdateSourceConfig()
+        var currentUrl = URL(url)
+        var redirects = 0
+        var connection: HttpURLConnection? = null
+        try {
+            while (true) {
+                require(isTrustedUpdateUrl(currentUrl.toString(), config)) { "补丁下载地址或重定向目标不受信任" }
+                val activeConnection = currentUrl.openConnection() as HttpURLConnection
+                connection = activeConnection
+                activeConnection.apply {
+                    connectTimeout = 15000
+                    readTimeout = 60000
+                    requestMethod = "GET"
+                    instanceFollowRedirects = false
+                }
+                val responseCode = activeConnection.responseCode
+                if (responseCode in 300..399) {
+                    val location = activeConnection.getHeaderField("Location") ?: error("补丁服务器返回重定向但缺少 Location")
+                    val nextUrl = URL(currentUrl, location)
+                    activeConnection.disconnect()
+                    connection = null
+                    redirects += 1
+                    require(redirects <= 5) { "补丁下载重定向次数过多" }
+                    require(isTrustedUpdateUrl(nextUrl.toString(), config)) { "补丁下载重定向到了不受信任的主机" }
+                    currentUrl = nextUrl
+                    continue
+                }
+                require(responseCode == HttpURLConnection.HTTP_OK) { "补丁服务器返回 HTTP $responseCode" }
+                val total = activeConnection.contentLengthLong
+                activeConnection.inputStream.buffered().use { input ->
+                    FileOutputStream(destination).buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var done = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            done += count
+                            onProgress(done, total)
+                        }
+                        output.flush()
+                    }
+                }
+                return
+            }
+        } finally {
+            connection?.disconnect()
+        }
+    }'''
+source = replace_once(source, old_download_method, new_download_method, "trusted patch redirect handling")
 main.write_text(source, encoding="utf-8")
 
 assets = root / "app/src/main/assets"
