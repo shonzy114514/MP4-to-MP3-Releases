@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import json
+import re
 import sys
 
 root = Path(sys.argv[1])
@@ -445,8 +446,12 @@ registry = json.loads(registry_path.read_text(encoding="utf-8")) if registry_pat
 domestic = registry.get("domestic") if isinstance(registry.get("domestic"), dict) else {}
 github = registry.get("github") if isinstance(registry.get("github"), dict) else {}
 artifact_hosts = registry.get("allowedArtifactHosts", [])
-if not isinstance(artifact_hosts, list) or any(not isinstance(host, str) or not host.strip() for host in artifact_hosts):
-    raise SystemExit("update-sources.json: allowedArtifactHosts must contain non-empty host names")
+host_pattern = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
+if not isinstance(artifact_hosts, list) or any(
+    not isinstance(host, str) or not host_pattern.fullmatch(host.strip())
+    for host in artifact_hosts
+):
+    raise SystemExit("update-sources.json: allowedArtifactHosts must contain valid host names without ports or paths")
 
 config = {
     "domesticManifestUrl": domestic.get("androidManifestUrl", "") or "",
