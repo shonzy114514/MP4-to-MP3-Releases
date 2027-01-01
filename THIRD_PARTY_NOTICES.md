@@ -29,9 +29,9 @@ This notice is informational and is not a substitute for reviewing upstream lice
 
 The web converter currently vendors:
 - `@ffmpeg/ffmpeg@0.12.10` — JavaScript wrapper, MIT license. The upstream MIT notice is included as `THIRD_PARTY_LICENSES/MIT-ffmpeg-wasm.txt`.
-- `@ffmpeg/core@0.12.6` — FFmpeg WebAssembly core. Although its npm package metadata says MIT, the upstream v0.12.10 source/build lineage for core 0.12.6 uses `--enable-gpl` and `--enable-nonfree`, and builds x264, x265, and FDK-AAC. FFmpeg's legal guidance states that `--enable-nonfree` builds are unredistributable. The current core must not be included in the 1.7 release.
+- `@ffmpeg/core@0.12.6` — FFmpeg WebAssembly core. The npm package metadata declares MIT, but the inspected upstream `v0.12.10` Dockerfile (the tag whose core package version is 0.12.6) builds FFmpeg n5.1.4 with `--enable-gpl` and links x264/x265. The inspected recipe does not enable `--enable-nonfree` or FDK-AAC. Treat the effective FFmpeg core as GPL-enabled, not nonfree. The exact deployed binary provenance, corresponding source and external-library notices still require verification before the 1.7 distribution gate can be approved.
 
-The upstream build recipe inspected is https://github.com/ffmpegwasm/ffmpeg.wasm-core/blob/n4.3.1-wasm/wasm/build-scripts/configure-ffmpeg.sh. The source repository is archived. A replacement core must be built from pinned sources without `--enable-nonfree`, with the effective FFmpeg and external-library licenses recorded, corresponding source provided, and output hashes verified.
+The inspected upstream build recipe is https://github.com/ffmpegwasm/ffmpeg.wasm/blob/v0.12.10/Dockerfile. It pins FFmpeg n5.1.4 and enables GPL components. The exact npm binary/source correspondence and all external-library source obligations remain to be verified; the `ffmpeg.wasm-core` archived script is not used as proof of the v0.12.10 package build.
 
 The MIT, GPL-2.0, and LGPL-2.1 license texts are included in `THIRD_PARTY_LICENSES`. These notices do not grant codec patent rights and do not by themselves prove that a binary build is redistributable. See `docs/1.7-architecture-and-compliance.md` and `docs/1.7-release-gate.json`.
 
