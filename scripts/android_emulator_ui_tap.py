@@ -27,6 +27,10 @@ elif selector == "button":
         print("Clickable UI nodes:", file=sys.stderr)
         for n in candidates:
             print(n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), file=sys.stderr)
+elif selector == "wait":
+    nodes = [n for n in all_nodes if n.attrib.get("text", "").strip().lower() == "wait"]
+    if not nodes:
+        print("Android system ANR Wait control not found.", file=sys.stderr)
 elif selector == "gotit":
     nodes = [n for n in all_nodes if (n.attrib.get("text", "").strip().lower() == "got it" or n.attrib.get("content-desc", "").strip().lower() == "got it")]
 elif selector == "fixture":
