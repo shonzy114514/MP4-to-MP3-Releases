@@ -254,7 +254,7 @@ $('convert').addEventListener('click',async()=>{
   if(!engine){
    engine=new FFmpeg();
    engine.on('progress',({progress:p})=>progress(5+Math.round(p*90)));
-   engine.on('log',({message})=>{if(message)status('正在转换音频……')});
+   engine.on('log',({message})=>{if(message){console.info('[FFmpeg] '+message);status('正在转换音频……')}});
   }
   if(!engine.loaded){
    // Load every FFmpeg dependency from this GitHub Pages origin.
