@@ -142,35 +142,13 @@ else
   else
     cp /tmp/picker-ui.xml /tmp/picker-roots-ui.xml
   fi
-  # The Android 15 picker root drawer exposes the emulator's internal storage
-  # as "sdk_gphone64_x86_64"; enter it before selecting the Movies directory.
+  # Android 15 exposes internal storage as the emulator device name.
+  # Navigate to the same folder used by fixture staging (Movies or Downloads).
   if grep -q 'sdk_gphone64_x86_64' /tmp/picker-roots-ui.xml; then
     tap_target /tmp/picker-roots-ui.xml storage 0
     sleep 3
     dump_ui /sdcard/picker-storage-ui.xml /tmp/picker-storage-ui.xml
-    # The storage root opens as a two-column folder grid; Movies may be below
-    # the first viewport. Switch to list mode and scroll until it is visible.
-    if ! grep -qi 'Movies' /tmp/picker-storage-ui.xml; then
-      tap_target /tmp/picker-storage-ui.xml listview 0
-      sleep 2
-      dump_ui /sdcard/picker-storage-list-ui.xml /tmp/picker-storage-ui.xml
-    fi
-    for attempt in $(seq 1 8); do
-      if grep -qi 'Movies' /tmp/picker-storage-ui.xml; then
-        break
-      fi
-      echo "Scrolling Android internal storage to find Movies ($attempt/8)."
-      adb shell input swipe 540 1500 540 650 450
-      sleep 1
-      dump_ui /sdcard/picker-storage-scroll-ui.xml /tmp/picker-storage-ui.xml
-    done
-    grep -qi 'Movies' /tmp/picker-storage-ui.xml || {
-      echo "Movies folder is not visible in Android internal storage after scrolling." >&2
-      cat /tmp/picker-storage-ui.xml
-      exit 1
-    }
     if [ "$REMOTE_DIR" = "/sdcard/Movies" ]; then
-      # The Movies folder may be below the first viewport in the grid.
       if ! grep -qi 'Movies' /tmp/picker-storage-ui.xml; then
         tap_target /tmp/picker-storage-ui.xml listview 0
         sleep 2
@@ -190,6 +168,22 @@ else
       }
       tap_target /tmp/picker-storage-ui.xml movies 0
     else
+      if ! grep -qi 'Download' /tmp/picker-storage-ui.xml; then
+        tap_target /tmp/picker-storage-ui.xml listview 0
+        sleep 2
+        dump_ui /sdcard/picker-storage-list-ui.xml /tmp/picker-storage-ui.xml
+      fi
+      for attempt in $(seq 1 8); do
+        if grep -qi 'Download' /tmp/picker-storage-ui.xml; then break; fi
+        adb shell input swipe 540 1500 540 650 450
+        sleep 1
+        dump_ui /sdcard/picker-storage-scroll-ui.xml /tmp/picker-storage-ui.xml
+      done
+      grep -qi 'Download' /tmp/picker-storage-ui.xml || {
+        echo "Downloads folder is not visible in Android internal storage after scrolling." >&2
+        cat /tmp/picker-storage-ui.xml
+        exit 1
+      }
       tap_target /tmp/picker-storage-ui.xml downloads 0
     fi
     sleep 3
