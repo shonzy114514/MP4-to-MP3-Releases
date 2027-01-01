@@ -11,6 +11,19 @@ if not main.is_file():
 
 source = main.read_text(encoding="utf-8")
 
+# The feature branch builds the actual 1.6.0 candidate while production metadata
+# on main remains at 1.5.1 until the release is explicitly approved.
+gradle_file = root / "app/build.gradle.kts"
+if not gradle_file.is_file():
+    raise SystemExit(f"Android Gradle config not found: {gradle_file}")
+gradle = gradle_file.read_text(encoding="utf-8")
+if gradle.count("versionCode = 9") != 1 or gradle.count('versionName = "1.5.1"') != 1:
+    raise SystemExit("Expected the published 1.5.1 Android version fields exactly once.")
+gradle = gradle.replace("versionCode = 9", "versionCode = 10", 1)
+gradle = gradle.replace('versionName = "1.5.1"', 'versionName = "1.6.0"', 1)
+gradle_file.write_text(gradle, encoding="utf-8")
+source = source.replace("1.5.1", "1.6.0")
+
 def replace_once(text, old, new, label):
     count = text.count(old)
     if count != 1:
