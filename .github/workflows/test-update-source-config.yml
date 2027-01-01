@@ -6,6 +6,7 @@ on:
     paths:
       - "update-sources.json"
       - "index.html"
+      - "vendor/ffmpeg/**"
       - "update-routing.js"
       - "audio-conversion.js"
       - "tests/website-update-routing.test.mjs"
@@ -150,7 +151,12 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           sleep 2
+          REQUIRE_VAE_PROBE=0
+          if [ -f vendor/ffmpeg/WRAPPER-PACKAGE.json ] && grep -q '"version": "0.13.0"' vendor/ffmpeg/WRAPPER-PACKAGE.json; then
+            REQUIRE_VAE_PROBE=1
+          fi
           NODE_PATH=/tmp/website-e2e/node_modules \
+          REQUIRE_VAE_PROBE="$REQUIRE_VAE_PROBE" \
           WEBSITE_FIXTURE=/tmp/website-fixture.mp4 \
           WEBSITE_LARGE_FIXTURE=/tmp/website-large-fixture.mp4 \
           WEBSITE_BASE_URL=http://127.0.0.1:4173/ \
