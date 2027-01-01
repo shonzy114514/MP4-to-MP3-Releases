@@ -240,7 +240,7 @@ jobs:
               adb shell run-as com.shonzy.mp3converter find files -type f -iname '*.mp3' > /tmp/android-mp3-files.txt
             fi
             if [ ! -s /tmp/android-mp3-files.txt ]; then cat /tmp/conversion-result-ui.xml; adb logcat -d -s AndroidRuntime:E; echo 'Android conversion did not create an MP3 output.' >&2; exit 1; fi
-            OUTPUT_PATH="$(head -n 1 /tmp/android-mp3-files.txt | tr -d '\\r')"
+            OUTPUT_PATH="$(head -n 1 /tmp/android-mp3-files.txt | tr -d '\r')"
             adb pull "$OUTPUT_PATH" /tmp/android-clip-output.mp3
             test -s /tmp/android-clip-output.mp3
             DURATION="$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/android-clip-output.mp3)"
