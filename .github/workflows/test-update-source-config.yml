@@ -12,6 +12,8 @@ on:
       - "tests/website-audio-conversion.test.mjs"
       - "tests/website-audio-e2e.cjs"
       - "docs/1.6-update-source-routing.md"
+      - "scripts/apply_domestic_update_overlay.py"
+      - "scripts/apply_android_clip_overlay.py"
       - ".github/workflows/test-update-source-config.yml"
 
 permissions:
