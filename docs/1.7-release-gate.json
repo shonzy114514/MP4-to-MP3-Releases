@@ -17,9 +17,9 @@
     "web_device_aware_workerfs_threshold_unit_and_browser_regression": "approved",
     "windows_vae_engine_probe_plan_execute_validate_recover_end_to_end": "approved",
     "android_vae_engine_adapter": "pending",
-    "web_custom_audio_only_build_and_browser_regression": "approved",
-    "web_custom_audio_only_source_bundle_contents_and_sha256": "approved",
+    "web_custom_audio_only_build_and_browser_regression": "pending_latest_corrected_build_and_browser_regression",
+    "web_custom_audio_only_source_bundle_contents_and_sha256": "pending_latest_candidate_artifact_and_source_bundle",
     "web_custom_audio_only_unused_avdevice_swscale_exclusion": "pending"
   },
-  "note": "Do not publish 1.7.0 until the WebAssembly GPL-enabled 0.12.6 core has a verified exact corresponding-source bundle and complete external-library notices, or is replaced by an audited audio-only build; the Windows custom FFmpeg candidate and its corresponding sources must pass; the LAME LGPL v2 static-link terms must be reviewed against the complete source/build bundle and the actual relinkability provided; Android LAME wrapper source/license provenance must be complete; and the VAE Engine, platform adapters, format/patent review, signed production update regressions and final artifacts are approved with evidence."
+  "note": "Do not publish 1.7.0 until the WebAssembly GPL-enabled 0.12.6 core has a verified exact corresponding-source bundle and complete external-library notices, or is replaced by an audited audio-only build; the latest Web audio-only FFmpeg 9.1 candidate build and browser regression are still running and must produce a verified candidate artifact and corresponding-source bundle; the Windows custom FFmpeg candidate and its corresponding sources must pass; the LAME LGPL v2 static-link terms must be reviewed against the complete source/build bundle and the actual relinkability provided; Android LAME wrapper source/license provenance must be complete; and the VAE Engine, platform adapters, format/patent review, signed production update regressions and final artifacts are approved with evidence."
 }
