@@ -167,16 +167,18 @@ jobs:
             grep -Eq '结束时间|Clip end' /tmp/clip-settings-ui.xml
             grep -q '00:00:00' /tmp/clip-settings-ui.xml
             echo 'PASS: Android clip start/end controls are visible in the emulator UI.'
-            read -r START_X START_Y END_X END_Y < <(python3 - <<'PY'
+            set -- $(python3 - <<'PY'
             import re, xml.etree.ElementTree as ET
             nodes=[n for n in ET.parse('/tmp/clip-settings-ui.xml').getroot().iter('node') if n.attrib.get('class')=='android.widget.EditText']
+            if len(nodes) < 2: raise SystemExit('Two clip time inputs were not found')
             for n in nodes[:2]:
                 a,b,c,d=map(int,re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.attrib['bounds']).groups())
                 print((a+c)//2,(b+d)//2,end=' ')
             print()
             PY
             )
-            adb shell input tap "$START_X" "$START_Y"
+            START_X="$1"; START_Y="$2"; END_X="$3"; END_Y="$4"
+ "$START_Y"
             adb shell input keyevent 123
             for _ in 1 2 3 4 5 6 7 8; do adb shell input keyevent 67; done
             adb shell input text 00:00:01
@@ -194,16 +196,17 @@ jobs:
             a,b,c,d=map(int,m.groups())
             print((a+c)//2,(b+d)//2)
             PY
-            read -r BUTTON_X BUTTON_Y < <(python3 - <<'PY'
+            set -- $(python3 - <<'PY'
             import re, xml.etree.ElementTree as ET
             root=ET.parse('/tmp/clip-ready-ui.xml').getroot()
-            nodes=[n for n in root.iter('node') if n.attrib.get('class')=='android.widget.Button' and ('选择 MP4' in n.attrib.get('text','') or 'Select MP4' in n.attrib.get('text',''))]
+            nodes=[n for n in root.iter('node') if n.attrib.get('class')=='android.widget.Button' and 'MP4' in n.attrib.get('text','')]
             if not nodes: raise SystemExit('Conversion button not found')
             a,b,c,d=map(int,re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',nodes[0].attrib['bounds']).groups())
             print((a+c)//2,(b+d)//2)
             PY
             )
-            adb shell input tap "$BUTTON_X" "$BUTTON_Y"
+            BUTTON_X="$1"; BUTTON_Y="$2"
+ "$BUTTON_Y"
             sleep 4
             adb shell uiautomator dump /sdcard/picker-ui.xml >/dev/null
             adb pull /sdcard/picker-ui.xml /tmp/picker-ui.xml >/dev/null
@@ -218,7 +221,7 @@ jobs:
             a,b,c,d=map(int,re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',nodes[0].attrib['bounds']).groups())
             print((a+c)//2,(b+d)//2)
             PY
-            read -r FILE_X FILE_Y < <(python3 - <<'PY'
+            set -- $(python3 - <<'PY'
             import re, xml.etree.ElementTree as ET
             root=ET.parse('/tmp/picker-ui.xml').getroot()
             nodes=[n for n in root.iter('node') if 'android-clip-fixture.mp4' in n.attrib.get('text','') or 'android-clip-fixture.mp4' in n.attrib.get('content-desc','')]
@@ -227,7 +230,8 @@ jobs:
             print((a+c)//2,(b+d)//2)
             PY
             )
-            adb shell input tap "$FILE_X" "$FILE_Y"
+            FILE_X="$1"; FILE_Y="$2"
+ "$FILE_Y"
             sleep 20
             adb shell uiautomator dump /sdcard/conversion-result-ui.xml >/dev/null
             adb pull /sdcard/conversion-result-ui.xml /tmp/conversion-result-ui.xml >/dev/null
