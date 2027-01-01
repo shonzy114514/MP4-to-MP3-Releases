@@ -84,7 +84,7 @@ jobs:
           matches = re.findall(r'<script type="module">([\s\S]*?)</script>', html)
           if len(matches) != 1:
               raise SystemExit(f"Expected one module script, found {len(matches)}")
-          Path("/tmp/website-module.js").write_text(matches[0], encoding="utf-8")
+          Path("/tmp/website-module.mjs").write_text(matches[0], encoding="utf-8")
 
           class IdChecker(HTMLParser):
               def __init__(self):
@@ -104,6 +104,6 @@ jobs:
                   raise SystemExit(f"Missing backup download control: {required}")
           print("Website module extracted; download control IDs are unique.")
           PY
-          node --check /tmp/website-module.js
-          node --check update-routing.js
+          node --check /tmp/website-module.mjs
+          node --check --input-type=module < update-routing.js
           node tests/website-update-routing.test.mjs
