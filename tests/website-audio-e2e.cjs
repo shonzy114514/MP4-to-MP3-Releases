@@ -43,6 +43,14 @@ const fs = require('node:fs');
       await page.locator('#clip-start').fill('00:00:01');
       await page.locator('#clip-end').fill('00:00:03');
     }
+
+    await page.locator('#clip-start').fill('00:00:03');
+    await page.locator('#clip-end').fill('00:00:02');
+    await page.locator('#convert').click();
+    await page.waitForFunction(() => document.querySelector('#status')?.textContent?.startsWith('转换失败：'));
+    const downloadVisible = await page.locator('#download').evaluate(element => getComputedStyle(element).display !== 'none');
+    if (downloadVisible) throw new Error('Invalid reversed clip range unexpectedly exposed a download.');
+    console.log('PASS: browser rejects a reversed clip range without exposing an output download.');
   } finally {
     await browser.close();
   }
