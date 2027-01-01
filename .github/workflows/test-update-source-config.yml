@@ -33,12 +33,17 @@ jobs:
           for key in ("androidManifestUrl", "windowsManifestUrl"):
               if not data["github"].get(key, "").startswith("https://raw.githubusercontent.com/"):
                   raise SystemExit(f"GitHub fallback missing for {key}")
+          hosts = data.get("allowedArtifactHosts", [])
+          if not isinstance(hosts, list) or any(not isinstance(host, str) or not host.strip() for host in hosts):
+              raise SystemExit("allowedArtifactHosts must be a list of non-empty host names")
           print("Update source registry is valid; domestic endpoints remain optional.")
           PY
       - name: Verify website source fallback wiring
         run: |
           grep -q "getManifestSources" index.html
           grep -q "fetchJsonFromSources" index.html
+          grep -q "isTrustedUpdateUrl" index.html
+          grep -q "allowedArtifactHosts" index.html
           grep -q "update-sources.json" index.html
           grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json" index.html
           grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json" index.html
