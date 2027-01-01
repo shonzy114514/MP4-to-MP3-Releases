@@ -169,30 +169,28 @@ if grep -qi 'text="Got it"\|content-desc="Got it"' /tmp/conversion-result-ui.xml
   sleep 2
   dump_ui /sdcard/conversion-result-ui-after-prompt.xml /tmp/conversion-result-ui.xml
 fi
+# The app writes the exported file to the public Downloads/MP4转MP3 folder.
+# Read that exact path from the visible conversion result instead of searching
+# app-private storage (the export is intentionally not stored there).
+REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/android-clip-fixture.mp3"
 for _ in $(seq 1 30); do
-  adb shell find /sdcard -type f -iname '*.mp3' > /tmp/android-mp3-files.txt 2>/dev/null || true
-  [ -s /tmp/android-mp3-files.txt ] && break
+  if adb shell test -s "$REMOTE_OUTPUT"; then break; fi
   sleep 1
 done
-if [ ! -s /tmp/android-mp3-files.txt ]; then
-  adb shell run-as com.shonzy.mp3converter find . -type f -iname '*.mp3' > /tmp/android-mp3-files.txt
+if ! adb shell test -s "$REMOTE_OUTPUT"; then
+  REMOTE_OUTPUT="$(adb shell find /sdcard/Download -type f -iname 'android-clip-fixture.mp3' 2>/dev/null | head -n 1 | tr -d '\\r')"
 fi
-if [ ! -s /tmp/android-mp3-files.txt ]; then
+if [ -n "$REMOTE_OUTPUT" ] && adb shell test -s "$REMOTE_OUTPUT"; then
+  adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
+else
+  echo "Android conversion result was shown, but the exported MP3 could not be read from Downloads."
+  adb shell ls -la "/sdcard/Download/MP4转MP3" || true
+  adb shell find /sdcard/Download -maxdepth 4 -type f -iname '*.mp3' -print || true
   cat /tmp/conversion-result-ui.xml
   adb logcat -d -s AndroidRuntime:E
-  echo "Android conversion did not create an MP3 output." >&2
+  echo "Android conversion output file was not accessible at the app-reported Downloads path." >&2
   exit 1
 fi
-
-echo "Reading the exact encoder output path from the app diagnostic log:"
-DIAGNOSTICS="$(adb exec-out run-as com.shonzy.mp3converter cat files/diagnostics.log)"
-printf "%s\n" "$DIAGNOSTICS" | tail -n 12
-OUTPUT_PATH="$(printf "%s\n" "$DIAGNOSTICS" | sed -n 's/.*Starting MediaCodec + LAME;.*output=//p' | tail -n 1)"
-case "$OUTPUT_PATH" in
-  /data/user/0/com.shonzy.mp3converter/*) OUTPUT_REL="${OUTPUT_PATH#/data/user/0/com.shonzy.mp3converter/}" ;;
-  *) echo "Could not resolve encoder output path from diagnostics: $OUTPUT_PATH" >&2; exit 1 ;;
-esac
-adb exec-out run-as com.shonzy.mp3converter cat "$OUTPUT_REL" > /tmp/android-clip-output.mp3
 test -s /tmp/android-clip-output.mp3
 bytes="$(wc -c < /tmp/android-clip-output.mp3 | tr -d ' ')"
 echo "Encoder output retrieved: $OUTPUT_REL ($bytes bytes)"
