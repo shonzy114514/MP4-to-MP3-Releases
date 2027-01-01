@@ -36,4 +36,7 @@ jobs:
               for n in range(start,end):
                   print(f"{n+1}: {lines[n]}")
                   shown.add(n)
+          print("--- Full Android update implementation ---")
+          for n in range(465, min(630, len(lines))):
+              print(f"{n+1}: {lines[n]}")
           PY
