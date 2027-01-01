@@ -6,6 +6,8 @@ on:
     paths:
       - "update-sources.json"
       - "index.html"
+      - "update-routing.js"
+      - "tests/website-update-routing.test.mjs"
       - "docs/1.6-update-source-routing.md"
       - ".github/workflows/test-update-source-config.yml"
 
@@ -103,3 +105,5 @@ jobs:
           print("Website module extracted; download control IDs are unique.")
           PY
           node --check /tmp/website-module.js
+          node --check update-routing.js
+          node tests/website-update-routing.test.mjs
