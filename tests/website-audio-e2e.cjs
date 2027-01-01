@@ -10,9 +10,16 @@ const fs = require('node:fs');
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage({ acceptDownloads: true });
   page.setDefaultTimeout(120000);
+  const requireVaeProbe = process.env.REQUIRE_VAE_PROBE === '1';
+  const vaeModes = [];
+  let vaeOutputValidated = 0;
   page.on('pageerror', error => console.error('PAGE ERROR:', error.message));
   page.on('console', message => {
-    if (message.type() === 'error') console.error('BROWSER ERROR:', message.text());
+    const text = message.text();
+    if (message.type() === 'error') console.error('BROWSER ERROR:', text);
+    const match = text.match(/\\[VAE\\] plan=(stream-copy|transcode)/);
+    if (match) vaeModes.push(match[1]);
+    if (text.includes('[VAE] output validated')) vaeOutputValidated++;
   });
 
   try {
@@ -69,6 +76,51 @@ const fs = require('node:fs');
       await page.locator('#clip-end').fill('00:00:03');
     }
 
+    if (requireVaeProbe && (vaeModes.filter(mode => mode === 'transcode').length < 3 || vaeOutputValidated < 3)) {
+      throw new Error('The 0.13 VAE probe/plan/output-validation path did not run for all three output formats.');
+    }
+
+    const mp3Fixture = process.env.WEBSITE_MP3_FIXTURE;
+    if (mp3Fixture) {
+      if (!fs.existsSync(mp3Fixture)) throw new Error('Missing MP3 stream-copy fixture: ' + mp3Fixture);
+      const copyPage = await browser.newPage({ acceptDownloads: true });
+      let copyMode = null;
+      let copyValidated = false;
+      copyPage.setDefaultTimeout(120000);
+      copyPage.on('console', message => {
+        const text = message.text();
+        const match = text.match(/\\[VAE\\] plan=(stream-copy|transcode)/);
+        if (match) copyMode = match[1];
+        if (text.includes('[VAE] output validated')) copyValidated = true;
+        if (message.type() === 'error') console.error('STREAM COPY BROWSER ERROR:', text);
+      });
+      try {
+        await copyPage.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+        await copyPage.locator('#file').setInputFiles(mp3Fixture);
+        await copyPage.locator('#output-format').selectOption('mp3');
+        await copyPage.locator('#convert').click();
+        await copyPage.waitForFunction(() => document.querySelector('#status')?.textContent?.startsWith('转换完成！'), null, { timeout: 120000 });
+        if (requireVaeProbe && (copyMode !== 'stream-copy' || !copyValidated)) {
+          throw new Error('The MP3-to-MP3 direct stream-copy plan or output validation did not run.');
+        }
+        const [copyDownload] = await Promise.all([
+          copyPage.waitForEvent('download'),
+          copyPage.locator('#download').click()
+        ]);
+        const copyOutput = '/tmp/website-direct-copy.mp3';
+        await copyDownload.saveAs(copyOutput);
+        const copyDuration = Number(execFileSync('ffprobe', [
+          '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', copyOutput
+        ], { encoding: 'utf8' }).trim());
+        if (!Number.isFinite(copyDuration) || copyDuration <= 0) throw new Error('Direct-copy output is not a valid MP3 file.');
+        console.log('PASS: MP3-to-MP3 ' + (copyMode || 'legacy') + ' path produced a valid ' + copyDuration.toFixed(2) + 's MP3.');
+      } finally {
+        await copyPage.close();
+      }
+    } else if (requireVaeProbe) {
+      throw new Error('The VAE candidate test requires WEBSITE_MP3_FIXTURE to verify direct stream-copy.');
+    }
+
     await page.locator('#clip-start').fill('00:00:03');
     await page.locator('#clip-end').fill('00:00:02');
     await page.locator('#convert').click();
@@ -90,10 +142,16 @@ const fs = require('node:fs');
 
     const largePage = await browser.newPage({ acceptDownloads: true });
     let largeWorkerFsMounted = false;
+    let largeVaeMode = null;
+    let largeVaeValidated = false;
     largePage.setDefaultTimeout(120000);
     largePage.on('console', message => {
-      if (message.text().includes('WORKERFS input mounted')) largeWorkerFsMounted = true;
-      if (message.type() === 'error') console.error('LARGE FILE BROWSER ERROR:', message.text());
+      const text = message.text();
+      if (text.includes('WORKERFS input mounted')) largeWorkerFsMounted = true;
+      const match = text.match(/\\[VAE\\] plan=(stream-copy|transcode)/);
+      if (match) largeVaeMode = match[1];
+      if (text.includes('[VAE] output validated')) largeVaeValidated = true;
+      if (message.type() === 'error') console.error('LARGE FILE BROWSER ERROR:', text);
     });
     try {
       // No testWorkerFs override: the real 128 MiB threshold must select WORKERFS.
@@ -120,6 +178,9 @@ const fs = require('node:fs');
       }
       if (!largeWorkerFsMounted) {
         throw new Error('A real input larger than 128 MiB did not automatically use WORKERFS.');
+      }
+      if (requireVaeProbe && (largeVaeMode !== 'transcode' || !largeVaeValidated)) {
+        throw new Error('The large-file conversion did not pass the VAE probe/plan/output-validation path.');
       }
       console.log('PASS: ' + largeSize + '-byte MP4 automatically used WORKERFS and produced a valid ' + largeDuration.toFixed(2) + 's MP3.');
     } finally {
