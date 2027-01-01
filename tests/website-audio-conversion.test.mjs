@@ -19,7 +19,7 @@ const mp3 = buildAudioConversionArgs({
   output: 'output.mp3',
   format: 'mp3'
 });
-assert.deepEqual(mp3, ['-i', 'input_video.mp4', '-vn', '-codec:a', 'libmp3lame', '-q:a', '2', 'output.mp3']);
+assert.deepEqual(mp3, ['-i', 'input_video.mp4', '-map', '0:a:0', '-vn', '-codec:a', 'libmp3lame', '-q:a', '2', 'output.mp3']);
 
 const wav = buildAudioConversionArgs({
   input: 'input_video.mov',
@@ -28,7 +28,7 @@ const wav = buildAudioConversionArgs({
   startTime: '00:00:10',
   endTime: '00:00:40'
 });
-assert.deepEqual(wav, ['-ss', '10', '-i', 'input_video.mov', '-t', '30', '-vn', '-codec:a', 'pcm_s16le', 'output.wav']);
+assert.deepEqual(wav, ['-ss', '10', '-i', 'input_video.mov', '-t', '30', '-map', '0:a:0', '-vn', '-codec:a', 'pcm_s16le', 'output.wav']);
 
 const flac = buildAudioConversionArgs({
   input: 'input_video.mkv',
@@ -36,7 +36,7 @@ const flac = buildAudioConversionArgs({
   format: 'flac',
   startTime: '00:01:00'
 });
-assert.deepEqual(flac, ['-ss', '60', '-i', 'input_video.mkv', '-vn', '-codec:a', 'flac', 'output.flac']);
+assert.deepEqual(flac, ['-ss', '60', '-i', 'input_video.mkv', '-map', '0:a:0', '-vn', '-codec:a', 'flac', 'output.flac']);
 
 assert.equal(buildOutputFileName('concert.final.mp4', 'flac'), 'concert.final.flac');
 assert.throws(() => parseClipTime('99:99:99'), /剪辑时间无效/);
