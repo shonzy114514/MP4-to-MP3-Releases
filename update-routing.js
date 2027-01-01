@@ -1,7 +1,9 @@
 export function isHttpsUrl(value) {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && (url.port === '' || url.port === '443');
+    return url.protocol === 'https:' &&
+      url.username === '' && url.password === '' &&
+      (url.port === '' || url.port === '443');
   } catch {
     return false;
   }
