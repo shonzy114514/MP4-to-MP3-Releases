@@ -164,6 +164,7 @@ new_pcm = """                            val usableSamples = pcm.size - (pcm.siz
                                 val toSample = lastFrame * pcmChannels
                                 val selectedPcm = if (fromSample == 0 && toSample == pcm.size) pcm
                                     else pcm.copyOfRange(fromSample, toSample)
+                                encodedPcmFrames += (selectedPcm.size / pcmChannels).toLong()
                                 val bytesEncoded = lame!!.encodeBufferInterLeaved(
                                     selectedPcm,
                                     selectedPcm.size / pcmChannels,
@@ -180,6 +181,16 @@ new_pcm = """                            val usableSamples = pcm.size - (pcm.siz
                                 }
                             }"""
 source = replace_once(source, old_pcm, new_pcm, "trim PCM frames and segment progress")
+source = replace_once(source, """            val mp3Buffer = ByteArray(64 * 1024)
+
+            while (!outputDone) {""", """            val mp3Buffer = ByteArray(64 * 1024)
+            var encodedPcmFrames = 0L
+
+            while (!outputDone) {""", "count encoded PCM frames")
+source = replace_once(source, """            val encoder = lame ?: error("未能初始化 MP3 编码器。")
+            val flushed = encoder.flush(mp3Buffer)""", """            require(encodedPcmFrames > 0L) { "所选时间范围内没有可编码的音频数据。" }
+            val encoder = lame ?: error("未能初始化 MP3 编码器。")
+            val flushed = encoder.flush(mp3Buffer)""", "reject empty clip output")
 source = replace_once(source, """                        outputDone = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
                         decoder.releaseOutputBuffer(outputIndex, false)""", """                        val reachedClipEnd = clipEndUs != null && info.presentationTimeUs >= clipEndUs
                         outputDone = reachedClipEnd || (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
