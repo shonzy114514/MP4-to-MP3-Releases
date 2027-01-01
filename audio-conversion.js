@@ -48,7 +48,7 @@ export function buildAudioConversionArgs({ input, output, format, startTime = ''
   if (start > 0) args.push('-ss', String(start));
   args.push('-i', input);
   if (end !== null) args.push('-t', String(end - start));
-  args.push('-vn', '-codec:a', config.codec, ...config.codecArgs, output);
+  args.push('-map', '0:a:0', '-vn', '-codec:a', config.codec, ...config.codecArgs, output);
   return args;
 }
 
