@@ -283,8 +283,10 @@ $('convert').addEventListener('click',async()=>{
     startTime:$('clip-start').value,
     endTime:$('clip-end').value
    });
-   await engine.exec(args);
+   const exitCode=await engine.exec(args);
+   if(exitCode!==0)throw new Error('FFmpeg 转换失败，退出代码：'+exitCode);
    const data=await engine.readFile(output);
+   if(!(data instanceof Uint8Array)||data.byteLength<128)throw new Error('转换引擎未生成有效音频文件。');
    const blob=new Blob([data],{type:outputConfig.mimeType});
    if(outputUrl)URL.revokeObjectURL(outputUrl);
    outputUrl=URL.createObjectURL(blob);
