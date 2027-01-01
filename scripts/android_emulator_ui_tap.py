@@ -104,6 +104,13 @@ elif selector == "storage":
         for n in all_nodes:
             if n.attrib.get("text") or n.attrib.get("content-desc"):
                 print(repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("class", ""), n.attrib.get("bounds", ""), n.attrib.get("clickable", ""), file=sys.stderr)
+elif selector == "listview":
+    # Switch the Android 15 SAF root folder from a two-column grid to a
+    # scrollable list so folders such as Movies can be found deterministically.
+    nodes = [n for n in all_nodes if n.attrib.get("clickable") == "true" and
+             "list view" in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower()]
+    if not nodes:
+        print("Android file-picker List view control not found.", file=sys.stderr)
 elif selector == "movies":
     # Resolve the Movies storage row or its clickable ancestor in SAF.
     nodes = []
