@@ -57,7 +57,7 @@ RUN bash -x /src/build.sh \
     --enable-decoder=aac,aac_fixed,aac_latm,ac3,ac3_fixed,eac3,alac,ape,flac,mp1,mp2,mp3,mp3float,opus,vorbis,pcm_alaw,pcm_mulaw,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f64le,wmav1,wmav2,wmalossless,wmapro,dca,amrnb,amrwb,adpcm_ima_wav,adpcm_ms,adpcm_yamaha,g722,g726,g726le,g723_1,gsm,gsm_ms,speex,tta,wavpack,truehd,mlp \
     --enable-encoder=libmp3lame,pcm_s16le,flac \
     --enable-muxer=mp3,wav,flac \
-    --enable-filter=aresample,atrim,asetpts,aformat \
+    --enable-filter=aresample,atrim,asetpts,aformat,anull \
     --enable-libmp3lame
 
 # Reuse the pinned upstream ffmpeg.wasm bindings and patches. The upstream
