@@ -51,7 +51,7 @@ RUN bash -x /src/build.sh \
     --disable-version3 \
     --disable-nonfree \
     --enable-small \
-    --enable-protocol=file \
+    --enable-protocol=file,pipe \
     --enable-demuxer=mov,matroska,avi,webm,mpegts,mpeg,flv,asf,ogg,wav,mp3,aac,flac,ac3,ape,amr,rm,caf,aiff,au,mxf,nut,wtv,gxf \
     --enable-parsers \
     --enable-decoder=aac,aac_fixed,aac_latm,ac3,ac3_fixed,eac3,alac,ape,flac,mp1,mp2,mp3,mp3float,opus,vorbis,pcm_alaw,pcm_mulaw,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f64le,wmav1,wmav2,wmalossless,wmapro,dca,amrnb,amrwb,adpcm_ima_wav,adpcm_ms,adpcm_yamaha,g722,g726,g726le,g723_1,gsm,gsm_ms,speex,tta,wavpack,truehd,mlp \
