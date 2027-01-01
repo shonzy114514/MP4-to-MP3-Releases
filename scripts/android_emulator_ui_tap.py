@@ -39,8 +39,10 @@ elif selector == "fixture":
     nodes = []
     seen = set()
     for label in all_nodes:
-        label_text = (label.attrib.get("text", "") + " " + label.attrib.get("content-desc", "")).lower()
-        if "android-clip-fixture.mp4" not in label_text:
+        label_text = label.attrib.get("text", "").strip().lower()
+        # Ignore the separate "Preview the file ..." content description;
+        # target only the visible filename text inside the selectable row.
+        if label_text != "android-clip-fixture.mp4":
             continue
         candidate = label
         while candidate is not None and candidate.attrib.get("clickable") != "true":
