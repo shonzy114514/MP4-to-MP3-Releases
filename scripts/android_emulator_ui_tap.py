@@ -10,7 +10,11 @@ index = int(raw_index)
 root = ET.parse(path).getroot()
 
 if selector == "edit":
-    nodes = [n for n in root.iter("node") if n.attrib.get("class") == "android.widget.EditText"]
+    nodes = [n for n in root.iter("node") if "edittext" in n.attrib.get("class", "").lower()]
+    if not nodes:
+        print("UI nodes:", file=sys.stderr)
+        for n in root.iter("node"):
+            print(n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), file=sys.stderr)
 elif selector == "button":
     candidates = [n for n in root.iter("node") if n.attrib.get("clickable") == "true"]
     keywords = ("mp4", "video", "select", "choose", "convert", "选择", "选取", "转换", "视频")
