@@ -1,0 +1,104 @@
+name: Verify Android production APK update and conversion
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/android_emulator_conversion_test.sh"
+      - ".github/workflows/test-android-1.6-production-update.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-production-update-validation
+  cancel-in-progress: false
+
+jobs:
+  verify-production-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
+      - name: Download published Android 1.6.0 and 1.6.1 production APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-apks/old release-apks/new
+          gh release download v1.6.0 --repo shonzy114514/MP4-to-MP3-Releases --pattern "Video-Audio-Extractor-1.6.0.apk" --dir release-apks/old
+          gh release download v1.6.1 --repo shonzy114514/MP4-to-MP3-Releases --pattern "Video-Audio-Extractor-1.6.1.apk" --dir release-apks/new
+          test -s release-apks/old/Video-Audio-Extractor-1.6.0.apk
+          test -s release-apks/new/Video-Audio-Extractor-1.6.1.apk
+
+      - name: Verify production APK package versions and signing continuity
+        run: |
+          OLD_APK=release-apks/old/Video-Audio-Extractor-1.6.0.apk
+          NEW_APK=release-apks/new/Video-Audio-Extractor-1.6.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$OLD_APK" | grep "package: name='com.shonzy.mp3converter' versionCode='10' versionName='1.6.0'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$NEW_APK" | grep "package: name='com.shonzy.mp3converter' versionCode='11' versionName='1.6.1'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$OLD_APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$NEW_APK"
+          old_cert=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$OLD_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)
+          new_cert=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$NEW_APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)
+          test -n "$old_cert" && test -n "$new_cert"
+          test "$old_cert" = "$new_cert"
+          echo "PASS: Android 1.6.0 and 1.6.1 production APKs have the same signing certificate ($new_cert)."
+          sha256sum "$OLD_APK" "$NEW_APK"
+
+      - name: Prepare real MP4 fixture for production APK conversion
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i testsrc2=size=320x240:rate=24 \
+            -f lavfi -i sine=frequency=440:sample_rate=44100 \
+            -t 8 -map 0:v:0 -map 1:a:0 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart \
+            android-clip-fixture.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 android-clip-fixture.mp4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          echo "PASS: KVM is available."
+
+      - name: Install 1.6.0 and update in place to production-signed 1.6.1, then convert real MP4
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          emulator-boot-timeout: 600
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -memory 8192 -cores 4 -camera-back none
+          disable-linux-hw-accel: false
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            adb install release-apks/old/Video-Audio-Extractor-1.6.0.apk
+            adb install -r release-apks/new/Video-Audio-Extractor-1.6.1.apk
+            adb shell dumpsys package com.shonzy.mp3converter | grep -E 'versionCode=11'
+            APK_PATH=release-apks/new/Video-Audio-Extractor-1.6.1.apk \
+            SKIP_APK_INSTALL=true \
+            APP_VERSION_LABEL="Android 1.6.1 production-signed APK after 1.6.0 in-place update" \
+            bash scripts/android_emulator_conversion_test.sh
