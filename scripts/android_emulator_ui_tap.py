@@ -27,6 +27,12 @@ elif selector == "button":
             print(n.attrib.get("class", ""), repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("bounds", ""), file=sys.stderr)
 elif selector == "fixture":
     nodes = [n for n in root.iter("node") if "android-clip-fixture.mp4" in n.attrib.get("text", "") or "android-clip-fixture.mp4" in n.attrib.get("content-desc", "")]
+elif selector == "downloads":
+    nodes = [
+        n for n in root.iter("node")
+        if n.attrib.get("clickable") == "true"
+        and "download" in (n.attrib.get("text", "") + " " + n.attrib.get("content-desc", "")).lower()
+    ]
 else:
     raise SystemExit("unknown selector: " + selector)
 
