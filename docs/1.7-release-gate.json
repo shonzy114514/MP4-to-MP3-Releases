@@ -11,15 +11,15 @@
     "web_real_large_file_workerfs_threshold_and_output_validation": "approved",
     "web_ffmpeg_0_13_0_package_pair_and_browser_regression": "approved",
     "web_ffmpeg_0_13_0_complete_corresponding_source_bundle": "pending",
-    "web_custom_audio_only_build_and_codec_minimization": "pending",
+    "web_custom_audio_only_build_and_codec_minimization": "approved",
     "lame_lgpl_static_link_relinkability": "pending_lgpl_v2_source_bundle_and_relinkability_review",
     "android_lame_wrapper_source_and_license_provenance": "pending_exact_source_and_license_bundle",
     "web_device_aware_workerfs_threshold_unit_and_browser_regression": "approved",
     "windows_vae_engine_probe_plan_execute_validate_recover_end_to_end": "approved",
     "android_vae_engine_adapter": "pending",
-    "web_custom_audio_only_build_and_browser_regression": "pending_latest_corrected_build_and_browser_regression",
-    "web_custom_audio_only_source_bundle_contents_and_sha256": "pending_latest_candidate_artifact_and_source_bundle",
-    "web_custom_audio_only_unused_avdevice_swscale_exclusion": "pending"
+    "web_custom_audio_only_build_and_browser_regression": "approved",
+    "web_custom_audio_only_source_bundle_contents_and_sha256": "pending_artifact_contents_and_checksum_inspection",
+    "web_custom_audio_only_unused_avdevice_swscale_exclusion": "approved"
   },
-  "note": "Do not publish 1.7.0 until the WebAssembly GPL-enabled 0.12.6 core has a verified exact corresponding-source bundle and complete external-library notices, or is replaced by an audited audio-only build; the latest Web audio-only FFmpeg 9.1 candidate build and browser regression are still running and must produce a verified candidate artifact and corresponding-source bundle; the Windows custom FFmpeg candidate and its corresponding sources must pass; the LAME LGPL v2 static-link terms must be reviewed against the complete source/build bundle and the actual relinkability provided; Android LAME wrapper source/license provenance must be complete; and the VAE Engine, platform adapters, format/patent review, signed production update regressions and final artifacts are approved with evidence."
+  "note": "The Web FFmpeg 9.1 audio-only candidate build and browser regression now pass in run 53216640712, including MP3/WAV/FLAC, MP3 stream-copy, invalid clip rejection and a 134,217,729-byte automatic WORKERFS input; the candidate and corresponding-source archive were uploaded as artifact 18432761376. Before distribution, inspect the downloaded artifact/source archive contents and checksums and complete the LAME LGPLv2.1 static-link relinkability review. Windows custom FFmpeg candidate and its corresponding-source package still require a runner-backed build and media validation; Android LAME wrapper source/license provenance, Android VAE adapter, three-platform format/patent review, production-signed Android/Windows update regressions and final production artifacts remain pending."
 }
