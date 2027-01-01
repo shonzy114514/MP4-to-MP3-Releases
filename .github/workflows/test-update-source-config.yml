@@ -123,8 +123,10 @@ jobs:
           /tmp/website-e2e/node_modules/.bin/playwright install --with-deps chromium
           ffmpeg -hide_banner -loglevel error \
             -f lavfi -i color=c=navy:s=320x240:r=24 \
+            -f lavfi -i sine=frequency=440:sample_rate=44100 \
             -f lavfi -i sine=frequency=880:sample_rate=44100 \
-            -t 5 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \
+            -t 5 -map 0:v:0 -map 1:a:0 -map 2:a:0 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \
             -movflags +faststart /tmp/website-fixture.mp4
           python3 -m http.server 4173 --directory . >/tmp/website-http.log 2>&1 &
           SERVER_PID=$!
