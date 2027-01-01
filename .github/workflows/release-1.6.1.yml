@@ -1,0 +1,203 @@
+name: Build and publish Android 1.6.1
+
+on:
+  workflow_run:
+    workflows: ["Build Android 1.6 update routing verification"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: android-1.6.1-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the exact tested source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Download and extract the published 1.5.1 Android source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p source project
+          gh release download v1.5.1 --repo shonzy114514/MP4-to-MP3-Releases --pattern "Video-Audio-Extractor-1.5.1-source.zip" --dir source
+          unzip -t source/Video-Audio-Extractor-1.5.1-source.zip
+          unzip -q source/Video-Audio-Extractor-1.5.1-source.zip -d project
+
+      - name: Apply and validate Android 1.6.1 overlays
+        run: |
+          python3 scripts/apply_domestic_update_overlay.py project
+          python3 scripts/apply_android_clip_overlay.py project
+          grep -q 'versionCode = 11' project/app/build.gradle.kts
+          grep -q 'versionName = "1.6.1"' project/app/build.gradle.kts
+          grep -q 'private fun fetchLatestUpdateManifest()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'private fun parseClipSelection()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          test -s project/app/src/main/assets/update-sources.json
+          python3 -m json.tool project/app/src/main/assets/update-sources.json >/dev/null
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Prepare the established Android signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Missing ANDROID_KEYSTORE_BASE64" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "::error::Missing ANDROID_KEYSTORE_PASSWORD" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "::error::Missing ANDROID_KEY_ALIAS" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "::error::Missing ANDROID_KEY_PASSWORD" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > project/release.keystore
+          test -s project/release.keystore
+          {
+            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/project/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed production APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify package, version and continuity of signing certificate
+        run: |
+          APK=project/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          CERT="$( "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/{print tolower($2); exit}' | tr -d ':')"
+          EXPECTED="7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932"
+          test "$CERT" = "$EXPECTED" || (echo "::error::Signing certificate mismatch: $CERT" && exit 1)
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.shonzy.mp3converter' versionCode='11' versionName='1.6.1'"
+          mkdir -p release-assets delta-input
+          cp "$APK" release-assets/Video-Audio-Extractor-1.6.1.apk
+          sha256sum release-assets/Video-Audio-Extractor-1.6.1.apk
+
+      - name: Generate and verify incremental update from 1.6.0
+        run: |
+          curl --fail --location --retry 3 https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.0/Video-Audio-Extractor-1.6.0.apk -o delta-input/Video-Audio-Extractor-1.6.0.apk
+          curl --fail --location --retry 3 https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0-cli-linux-x86_64.jar -o delta-input/smartappupdates-2.0.0-cli.jar
+          echo "5d03c99b25eb62ff5c350f8a67ca2960dc8793967f80611b6fa7a5e8f9d446b0  delta-input/smartappupdates-2.0.0-cli.jar" | sha256sum --check
+          java -jar delta-input/smartappupdates-2.0.0-cli.jar diff delta-input/Video-Audio-Extractor-1.6.0.apk release-assets/Video-Audio-Extractor-1.6.1.apk release-assets/v1.6.0-to-v1.6.1.patch
+          java -jar delta-input/smartappupdates-2.0.0-cli.jar patch delta-input/Video-Audio-Extractor-1.6.0.apk delta-input/rebuilt-1.6.1.apk release-assets/v1.6.0-to-v1.6.1.patch
+          cmp release-assets/Video-Audio-Extractor-1.6.1.apk delta-input/rebuilt-1.6.1.apk
+          sha256sum release-assets/v1.6.0-to-v1.6.1.patch
+
+      - name: Package reproducible source and notices
+        run: |
+          cp LICENSE release-assets/LICENSE
+          cp THIRD_PARTY_NOTICES.md release-assets/THIRD_PARTY_NOTICES.md
+          (
+            cd project
+            zip -qr ../release-assets/Video-Audio-Extractor-1.6.1-source.zip . -x 'app/build/*' '*/build/*' '.gradle/*' '*/.gradle/*' '.kotlin/*' '*/.kotlin/*' 'release.keystore'
+          )
+          unzip -t release-assets/Video-Audio-Extractor-1.6.1-source.zip
+          sha256sum release-assets/Video-Audio-Extractor-1.6.1-source.zip
+
+      - name: Generate and validate update metadata
+        run: |
+          cat > release-assets/latest-template.json <<'JSON'
+          {
+            "versionCode": 11,
+            "versionName": "1.6.1",
+            "releaseName": "视频音频提取器 1.6.1",
+            "changelog": [
+              "转换结果与使用教程分为独立卡片，优化结果空状态和多语言教程。",
+              "新增剪辑起止时间，可按指定片段导出音频。",
+              "优化更新源路由，优先尝试配置的可信来源，并保留 GitHub 备用下载。",
+              "增强完整安装包与差分包的 SHA-256 校验及失败回退。"
+            ],
+            "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.6.1"
+          }
+          JSON
+          python3 scripts/create_update_metadata.py \
+            --template release-assets/latest-template.json \
+            --target-apk release-assets/Video-Audio-Extractor-1.6.1.apk \
+            --apk-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.1/Video-Audio-Extractor-1.6.1.apk \
+            --patch release-assets/v1.6.0-to-v1.6.1.patch \
+            --patch-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.1/v1.6.0-to-v1.6.1.patch \
+            --old-apk delta-input/Video-Audio-Extractor-1.6.0.apk \
+            --from-version-code 10 \
+            --output release-assets/latest.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          d=json.loads(Path("release-assets/latest.json").read_text())
+          h=lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          assert d["versionCode"] == 11 and d["versionName"] == "1.6.1"
+          assert d["apkSha256"] == h("release-assets/Video-Audio-Extractor-1.6.1.apk")
+          p=d["patches"][0]
+          assert p["fromVersionCode"] == 10 and p["toVersionCode"] == 11
+          assert p["patchSha256"] == h("release-assets/v1.6.0-to-v1.6.1.patch")
+          assert p["oldApkSha256"] == h("delta-input/Video-Audio-Extractor-1.6.0.apk")
+          assert p["targetApkSha256"] == d["apkSha256"]
+          print("APK, delta patch, source and update metadata validated.")
+          PY
+          rm release-assets/latest-template.json
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f project/release.keystore
+
+      - name: Upload validated release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-1.6.1-signed-release-candidate
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Android 1.6.1 GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.6.1
+          name: 视频音频提取器 1.6.1
+          generate_release_notes: true
+          files: |
+            release-assets/Video-Audio-Extractor-1.6.1.apk
+            release-assets/v1.6.0-to-v1.6.1.patch
+            release-assets/latest.json
+            release-assets/Video-Audio-Extractor-1.6.1-source.zip
+            release-assets/LICENSE
+            release-assets/THIRD_PARTY_NOTICES.md
+
+      - name: Publish update manifest to repository root
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout main
+          cp release-assets/latest.json latest.json
+          git add latest.json
+          if git diff --cached --quiet; then
+            echo "latest.json is already current."
+          else
+            git commit -m "Publish Android 1.6.1 update metadata"
+            git push origin HEAD:main
+          fi

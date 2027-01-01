@@ -1,10 +1,6 @@
 name: Build and publish Android 1.6.0
 
 on:
-  workflow_run:
-    workflows: ["Build Android 1.6 update routing verification"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
