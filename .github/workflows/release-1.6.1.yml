@@ -39,6 +39,16 @@ jobs:
         run: |
           python3 scripts/apply_domestic_update_overlay.py project
           python3 scripts/apply_android_clip_overlay.py project
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("project/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+          if s.count("versionCode = 10") != 1 or s.count('versionName = "1.6.0"') != 1:
+              raise SystemExit("Expected exactly one 1.6.0 version declaration before bumping to 1.6.1.")
+          s = s.replace("versionCode = 10", "versionCode = 11", 1)
+          s = s.replace('versionName = "1.6.0"', 'versionName = "1.6.1"', 1)
+          p.write_text(s, encoding="utf-8")
+          PY
           grep -q 'versionCode = 11' project/app/build.gradle.kts
           grep -q 'versionName = "1.6.1"' project/app/build.gradle.kts
           grep -q 'private fun fetchLatestUpdateManifest()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
