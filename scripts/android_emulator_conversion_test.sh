@@ -132,7 +132,7 @@ sleep 4
 dump_ui /sdcard/picker-ui.xml /tmp/picker-ui.xml
 
 if grep -q 'android-clip-fixture.mp4' /tmp/picker-ui.xml; then
-  tap_target /tmp/picker-ui.xml fixture 0
+  cp /tmp/picker-ui.xml /tmp/picker-movies-ui.xml
 else
   # On Android 15 the SAF picker opens in Recent and hides Movies behind Show roots.
   if grep -qi "Show roots\|content-desc=\"Show roots\"" /tmp/picker-ui.xml; then
