@@ -27,7 +27,10 @@ ADD --checksum=sha256:9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d179
 WORKDIR /src
 RUN mkdir -p /src && tar -xzf /tmp/lame-4.1.tar.gz --strip-components=1 -C /src
 COPY build/lame.sh /src/build.sh
-RUN bash -x /src/build.sh && \
+# FFmpeg performs all input decoding; the LAME library is needed only as an
+# MP3 encoder, so disable LAME's optional mpg123-based decoder dependency.
+RUN sed -i '/--disable-frontend/a\  --disable-decoder' /src/build.sh && \
+    bash -x /src/build.sh && \
     mkdir -p /opt/share/licenses/lame && \
     cp /tmp/lame-4.1.tar.gz /opt/share/licenses/lame/ && \
     test -f /src/COPYING && cp /src/COPYING /opt/share/licenses/lame/COPYING && \
