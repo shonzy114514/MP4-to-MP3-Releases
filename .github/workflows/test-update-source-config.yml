@@ -1,4 +1,4 @@
-name: Validate 1.6 update source configuration
+name: Validate Web converter and update routing
 
 on:
   push:
