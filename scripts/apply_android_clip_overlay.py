@@ -99,6 +99,7 @@ source = replace_once(source, """    private fun convert(uri: Uri) {
             status.text = e.message ?: "剪辑时间无效。"
             return
         }
+        logInfo("Clip selection parsed; startUs=${clipSelection.startUs}; endUs=${clipSelection.endUs ?: "end"}")
         getSharedPreferences("settings", MODE_PRIVATE).edit()
             .putString("clipStart", clipStartInput.text.toString().trim())
             .putString("clipEnd", clipEndInput.text.toString().trim())
@@ -153,6 +154,9 @@ old_pcm = """                            val usableSamples = pcm.size - (pcm.siz
 new_pcm = """                            val usableSamples = pcm.size - (pcm.size % pcmChannels)
                             val frameCount = usableSamples / pcmChannels
                             val chunkStartUs = info.presentationTimeUs.coerceAtLeast(0L)
+                            if (encodedPcmFrames == 0L || info.presentationTimeUs % 500_000L < 25_000L) {
+                                logInfo("Decoder PCM chunk; ptsUs=$chunkStartUs; frames=$frameCount; clipStartUs=${clipSelection.startUs}; clipEndUs=${clipEndUs ?: "end"}")
+                            }
                             val firstFrame = if (chunkStartUs < clipSelection.startUs) {
                                 ceil((clipSelection.startUs - chunkStartUs).toDouble() * pcmSampleRate / 1_000_000.0).toInt().coerceIn(0, frameCount)
                             } else 0
@@ -187,7 +191,8 @@ source = replace_once(source, """            val mp3Buffer = ByteArray(64 * 1024
             var encodedPcmFrames = 0L
 
             while (!outputDone) {""", "count encoded PCM frames")
-source = replace_once(source, """            val encoder = lame ?: error("未能初始化 MP3 编码器。")
+source = replace_once(source, """            logInfo("Clip PCM frames encoded=$encodedPcmFrames; expectedUs=${segmentDurationUs}")
+            val encoder = lame ?: error("未能初始化 MP3 编码器。")
             val flushed = encoder.flush(mp3Buffer)""", """            require(encodedPcmFrames > 0L) { "所选时间范围内没有可编码的音频数据。" }
             val encoder = lame ?: error("未能初始化 MP3 编码器。")
             val flushed = encoder.flush(mp3Buffer)""", "reject empty clip output")
