@@ -1,0 +1,44 @@
+name: Validate 1.6 update source configuration
+
+on:
+  push:
+    branches: [feature/1.6-domestic-update-routing]
+    paths:
+      - "update-sources.json"
+      - "index.html"
+      - "docs/1.6-update-source-routing.md"
+      - ".github/workflows/test-update-source-config.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate update source registry
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("update-sources.json").read_text(encoding="utf-8"))
+          for section in ("domestic", "github"):
+              if not isinstance(data.get(section), dict):
+                  raise SystemExit(f"Missing {section} source map")
+              for key in ("androidManifestUrl", "windowsManifestUrl"):
+                  value = data[section].get(key, "")
+                  if value and not value.startswith("https://"):
+                      raise SystemExit(f"{section}.{key} must be HTTPS")
+          for key in ("androidManifestUrl", "windowsManifestUrl"):
+              if not data["github"].get(key, "").startswith("https://raw.githubusercontent.com/"):
+                  raise SystemExit(f"GitHub fallback missing for {key}")
+          print("Update source registry is valid; domestic endpoints remain optional.")
+          PY
+      - name: Verify website source fallback wiring
+        run: |
+          grep -q "getManifestSources" index.html
+          grep -q "fetchJsonFromSources" index.html
+          grep -q "update-sources.json" index.html
+          grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json" index.html
+          grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json" index.html
