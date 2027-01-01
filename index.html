@@ -9,7 +9,7 @@
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#26364e;--muted:#9aabc2;--text:#eef4ff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#1c3457 0,var(--bg) 48%);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:32px 16px}
 main{max-width:720px;margin:auto}.brand{color:#9fc5ff;font-weight:700;letter-spacing:.08em;font-size:13px}.card{margin-top:20px;padding:26px;border:1px solid var(--line);border-radius:22px;background:rgba(18,29,48,.94);box-shadow:0 20px 70px #0005}
-h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(--muted);margin:8px 0 20px}.drop{display:block;border:1.5px dashed #49658c;border-radius:16px;padding:28px 18px;text-align:center;background:#0c1728;cursor:pointer}.drop:hover{border-color:#76adff}.file{margin-top:14px;color:#c8d8ef;overflow-wrap:anywhere}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}button,.link{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.primary{background:#76adff;color:#081426}.secondary{background:#243650;color:#e5efff}button:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:18px;color:#b9cbe4;min-height:26px}.bar{height:8px;background:#26364e;border-radius:99px;overflow:hidden;margin-top:10px}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#6b9fff,#8bd7ff);transition:width .2s}.note{font-size:13px;margin-top:18px;color:#91a4bf}.footer{display:flex;gap:18px;flex-wrap:wrap;margin:20px 4px;color:var(--muted);font-size:13px}.footer a{color:#a9caff}a{color:#a9caff}#download{display:none}.error{color:#ffb3b3}.downloads{margin-top:18px;padding:18px;border:1px solid var(--line);border-radius:16px;background:#0c1728}.downloads h2{font-size:19px;margin:0 0 6px}.downloads p{font-size:14px;margin:4px 0 12px}.download-links{display:flex;gap:10px;flex-wrap:wrap}.download-links a{background:#243650;color:#e5efff;border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:700}.download-links a.primary-link{background:#76adff;color:#081426}.download-links a.backup-link{display:none}.download-links a.backup-link.visible{display:inline-flex}.version{font-size:12px;color:#91a4bf;margin-top:10px}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(--muted);margin:8px 0 20px}.drop{display:block;border:1.5px dashed #49658c;border-radius:16px;padding:28px 18px;text-align:center;background:#0c1728;cursor:pointer}.drop:hover{border-color:#76adff}.file{margin-top:14px;color:#c8d8ef;overflow-wrap:anywhere}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}button,.link{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.primary{background:#76adff;color:#081426}.secondary{background:#243650;color:#e5efff}button:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:18px;color:#b9cbe4;min-height:26px}.bar{height:8px;background:#26364e;border-radius:99px;overflow:hidden;margin-top:10px}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#6b9fff,#8bd7ff);transition:width .2s}.note{font-size:13px;margin-top:18px;color:#91a4bf}.footer{display:flex;gap:18px;flex-wrap:wrap;margin:20px 4px;color:var(--muted);font-size:13px}.footer a{color:#a9caff}a{color:#a9caff}#download{display:none}.error{color:#ffb3b3}.downloads{margin-top:18px;padding:18px;border:1px solid var(--line);border-radius:16px;background:#0c1728}.downloads h2{font-size:19px;margin:0 0 6px}.downloads p{font-size:14px;margin:4px 0 12px}.download-links{display:flex;gap:10px;flex-wrap:wrap}.download-links a{background:#243650;color:#e5efff;border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:700}.download-links a.primary-link{background:#76adff;color:#081426}.download-links a.backup-link{display:none}.download-links a.backup-link.visible{display:inline-flex}.export-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}.export-options label{display:flex;flex-direction:column;gap:6px;color:#c8d8ef;font-size:14px}.export-options select,.export-options input{width:100%;min-width:0;border:1px solid #49658c;border-radius:10px;background:#0c1728;color:var(--text);padding:10px;font:inherit}.clip-note{font-size:12px;color:#91a4bf;margin:8px 0 0}@media(max-width:560px){.export-options{grid-template-columns:1fr 1fr}.export-options label:first-child{grid-column:1/-1}}.version{font-size:12px;color:#91a4bf;margin-top:10px}
 </style>
 </head>
 <body>
@@ -22,6 +22,22 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(
 <strong>选择一个视频文件</strong><br><span style="color:#9aabc2;font-size:14px">点击选择文件，或将视频拖放到这里</span>
 <input id="file" type="file" accept="video/*,.mp4,.mov,.mkv,.webm" hidden>
 </label>
+<div class="export-options" aria-label="音频输出设置">
+<label for="output-format">输出格式
+<select id="output-format">
+<option value="mp3">MP3（通用）</option>
+<option value="wav">WAV（无损 PCM）</option>
+<option value="flac">FLAC（无损压缩）</option>
+</select>
+</label>
+<label for="clip-start">开始时间
+<input id="clip-start" type="time" step="1" value="00:00:00">
+</label>
+<label for="clip-end">结束时间
+<input id="clip-end" type="time" step="1">
+</label>
+</div>
+<div class="clip-note">结束时间留空表示提取到视频结尾。剪辑时间格式为时:分:秒。</div>
 <div class="file" id="filename">尚未选择文件</div>
 <div class="actions">
 <button class="primary" id="convert" disabled>开始转换</button>
@@ -55,6 +71,7 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(
 </main>
 <script type="module">
 import { fetchJsonFromSources, isHttpsUrl, isValidUpdateHost } from './update-routing.js';
+import { buildAudioConversionArgs, buildOutputFileName, getAudioOutputConfig } from './audio-conversion.js';
 const $=id=>document.getElementById(id);
 let selected=null,engine=null,outputUrl=null,busy=false,classWorkerURL=null;
 function status(s,error=false){$('status').textContent=s;$('status').className='status'+(error?' error':'')}
@@ -85,18 +102,27 @@ $('convert').addEventListener('click',async()=>{
     wasmURL:new URL('./vendor/ffmpeg/ffmpeg-core.wasm',import.meta.url).href
    });
   }
-  status('正在读取视频并转换为 MP3……');
-  const input='input_video',output='converted_audio.mp3';
+  const format=$('output-format').value;
+  const outputName=buildOutputFileName(selected.name,format);
+  const outputConfig=getAudioOutputConfig(format);
+  const extension=selected.name.match(/\.[a-z0-9]{1,10}$/i)?.[0]||'.mp4';
+  const input='input_video'+extension,output='converted_audio.'+outputConfig.extension;
+  const args=buildAudioConversionArgs({
+   input,output,format,
+   startTime:$('clip-start').value,
+   endTime:$('clip-end').value
+  });
+  status('正在读取视频并提取音频片段……');
   await engine.writeFile(input,new Uint8Array(await selected.arrayBuffer()));
-  await engine.exec(['-i',input,'-vn','-codec:a','libmp3lame','-q:a','2',output]);
+  await engine.exec(args);
   const data=await engine.readFile(output);
-  const blob=new Blob([data],{type:'audio/mpeg'});
+  const blob=new Blob([data],{type:outputConfig.mimeType});
   if(outputUrl)URL.revokeObjectURL(outputUrl);
   outputUrl=URL.createObjectURL(blob);
   $('download').href=outputUrl;
-  $('download').download=(selected.name.replace(/\.[^.]+$/,'')||'audio')+'.mp3';
+  $('download').download=outputName;
   $('download').style.display='inline-flex';
-  progress(100);status('转换完成！点击“下载 MP3”保存文件。');
+  progress(100);status('转换完成！点击“下载 '+format.toUpperCase()+'”保存文件。');
   await engine.deleteFile(input);await engine.deleteFile(output);
  }catch(e){console.error(e);status('转换失败：'+(e?.message||String(e))+'。请检查网络或更换较小的视频重试。',true);progress(0);}
  finally{busy=false;$('convert').disabled=!selected;$('reset').disabled=false;}
