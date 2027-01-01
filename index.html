@@ -218,7 +218,7 @@ button:focus-visible,.link:focus-visible,a:focus-visible,input:focus-visible,sel
 </main>
 <script type="module">
 import { fetchJsonFromSources, isHttpsUrl, isValidUpdateHost } from './update-routing.js';
-import { buildAudioConversionArgs, buildOutputFileName, getAudioOutputConfig, planAudioExtraction, validateAudioOutputProbe } from './audio-conversion.js';
+import { shouldUseWorkerFs, buildAudioConversionArgs, buildOutputFileName, getAudioOutputConfig, planAudioExtraction, validateAudioOutputProbe } from './audio-conversion.js';
 const $=id=>document.getElementById(id);
 let selected=null,engine=null,outputUrl=null,busy=false,classWorkerURL=null;
 function status(s,error=false){$('status').textContent=s;$('status').className='status'+(error?' error':'')}
@@ -272,7 +272,7 @@ $('convert').addEventListener('click',async()=>{
   const output='converted_audio.'+outputConfig.extension;
   const inputMountPoint='/input-'+Date.now();
   const forceWorkerFs=new URLSearchParams(location.search).get('testWorkerFs')==='1';
-  const useWorkerFs=forceWorkerFs||selected.size>=128*1024*1024;
+  const useWorkerFs=shouldUseWorkerFs(selected.size,{deviceMemoryGiB:navigator.deviceMemory,hardwareConcurrency:navigator.hardwareConcurrency,force:forceWorkerFs});
   let input='input_video'+extension;
   let mountedInput=false;
   try{
@@ -286,7 +286,7 @@ $('convert').addEventListener('click',async()=>{
      console.info('[VAE] WORKERFS input mounted');
     }catch(mountError){
      try{await engine.deleteDir(inputMountPoint)}catch{}
-     if(forceWorkerFs||selected.size>=128*1024*1024){
+     if(useWorkerFs){
       throw new Error('当前浏览器无法以低内存方式读取该大文件：'+(mountError?.message||String(mountError)));
      }
      await engine.writeFile(input,new Uint8Array(await selected.arrayBuffer()));
