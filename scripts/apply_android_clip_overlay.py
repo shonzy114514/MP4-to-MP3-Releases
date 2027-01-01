@@ -22,7 +22,9 @@ source = replace_once(source, """    private lateinit var formatsLabel: TextView
     private lateinit var clipHintLabel: TextView
     private lateinit var clipStartInput: EditText
     private lateinit var clipEndInput: EditText
-    private lateinit var resultHeadingLabel: TextView""", "clip UI fields")
+    private lateinit var resultHeadingLabel: TextView
+    private lateinit var tutorialHeadingLabel: TextView
+    private lateinit var tutorialBodyLabel: TextView""", "clip UI fields")
 source = replace_once(source, """    private var currentLanguage = "zh-CN"
 
     private lateinit var status: TextView""", """    private var currentLanguage = "zh-CN"
@@ -231,11 +233,50 @@ replacement = anchor + """
                 "clipHint" to listOf("格式 HH:MM:SS；结束时间留空表示提取到结尾。", "格式 HH:MM:SS；結束時間留空表示提取至結尾。", "Use HH:MM:SS; leave end time blank to extract to the end.", "HH:MM:SS形式。終了時刻を空欄にすると最後まで抽出します。", "HH:MM:SS 형식이며 종료 시간을 비우면 끝까지 추출합니다.", "Format HH:MM:SS ; laissez la fin vide pour extraire jusqu’au bout.", "Format HH:MM:SS; Endzeit leer lassen, um bis zum Ende zu extrahieren.", "Formato HH:MM:SS; deja el final vacío para extraer hasta el final.", "Формат ЧЧ:ММ:СС; оставьте конец пустым для извлечения до конца.", "Formato HH:MM:SS; deixe o fim vazio para extrair até o final."),"""
 source = replace_once(source, anchor, replacement, "clip translations")
 source = replace_once(source, """        formatsLabel.text = text("formats")
+        clipStartLabel.text = text("clipStart")
+        clipEndLabel.text = text("clipEnd")
+        clipHintLabel.text = text("clipHint")
         resultHeadingLabel.text = text("result")""", """        formatsLabel.text = text("formats")
         clipStartLabel.text = text("clipStart")
         clipEndLabel.text = text("clipEnd")
         clipHintLabel.text = text("clipHint")
-        resultHeadingLabel.text = text("result")""", "apply clip translations")
+        resultHeadingLabel.text = text("result")
+        tutorialHeadingLabel.text = text("tutorial")
+        tutorialBodyLabel.text = text("tutorialBody")
+        previewButton.text = text("preview")""", "apply clip translations")
+
+source = replace_once(source, """            text = "选择一个 MP4 文件，开始提取音频。"
+""", """            text = "等待选择视频文件。"
+""", "generic result status")
+source = replace_once(source, """            text = "转换完成后，文件名称和保存位置会显示在这里。"
+""", """            text = "暂无转换结果。"
+""", "result placeholder")
+source = replace_once(source, """        content.addView(resultCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(30) })
+
+        footerLabel = TextView(this).apply {""", """        content.addView(resultCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(30) })
+
+        val tutorialCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedSurface(Color.WHITE, 20, 0xFFE8EDF5.toInt(), 1)
+            elevation = dp(2).toFloat()
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+        }
+        tutorialHeadingLabel = TextView(this).apply {
+            text = "使用教程"
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.rgb(39, 55, 81))
+            setPadding(0, 0, 0, dp(10))
+        }
+        tutorialBodyLabel = TextView(this).apply {
+            text = "1. 选择一个受支持的视频文件。\\\\n2. 按需设置开始和结束时间。\\\\n3. 点击“选择视频并提取音频”。\\\\n4. 完成后，在上方“转换结果”区域预览音频或查看文件位置。"
+            textSize = 13f
+            setTextColor(Color.rgb(91, 107, 132))
+            setLineSpacing(dp(5).toFloat(), 1f)
+        }
+        tutorialCard.addView(tutorialHeadingLabel, LinearLayout.LayoutParams(-1, -2))
+        tutorialCard.addView(tutorialBodyLabel, LinearLayout.LayoutParams(-1, -2))
+        content.addView(tutorialCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
 
 main.write_text(source, encoding="utf-8")
 print("Applied Android clip-range overlay.")
