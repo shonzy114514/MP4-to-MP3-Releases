@@ -17,7 +17,7 @@ const fs = require('node:fs');
   page.on('console', message => {
     const text = message.text();
     if (message.type() === 'error') console.error('BROWSER ERROR:', text);
-    const match = text.match(/\\[VAE\\] plan=(stream-copy|transcode)/);
+    const match = text.match(/\[VAE\] plan=(stream-copy|transcode)/);
     if (match) vaeModes.push(match[1]);
     if (text.includes('[VAE] output validated')) vaeOutputValidated++;
   });
@@ -89,7 +89,7 @@ const fs = require('node:fs');
       copyPage.setDefaultTimeout(120000);
       copyPage.on('console', message => {
         const text = message.text();
-        const match = text.match(/\\[VAE\\] plan=(stream-copy|transcode)/);
+        const match = text.match(/\[VAE\] plan=(stream-copy|transcode)/);
         if (match) copyMode = match[1];
         if (text.includes('[VAE] output validated')) copyValidated = true;
         if (message.type() === 'error') console.error('STREAM COPY BROWSER ERROR:', text);
@@ -148,7 +148,7 @@ const fs = require('node:fs');
     largePage.on('console', message => {
       const text = message.text();
       if (text.includes('WORKERFS input mounted')) largeWorkerFsMounted = true;
-      const match = text.match(/\\[VAE\\] plan=(stream-copy|transcode)/);
+      const match = text.match(/\[VAE\] plan=(stream-copy|transcode)/);
       if (match) largeVaeMode = match[1];
       if (text.includes('[VAE] output validated')) largeVaeValidated = true;
       if (message.type() === 'error') console.error('LARGE FILE BROWSER ERROR:', text);
