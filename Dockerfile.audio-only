@@ -23,7 +23,8 @@ RUN apt-get update && \
 # Use the official LAME source release, not an unverified repackaged fork.
 # SourceForge publishes this exact archive's SHA-256 on the release download page.
 FROM emsdk-base AS lame-builder
-ADD --checksum=sha256:9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11 https://downloads.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz /tmp/lame-4.1.tar.gz
+COPY lame-4.1.tar.gz /tmp/lame-4.1.tar.gz
+RUN echo "9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11  /tmp/lame-4.1.tar.gz" | sha256sum -c -
 WORKDIR /src
 RUN mkdir -p /src && tar -xzf /tmp/lame-4.1.tar.gz --strip-components=1 -C /src
 COPY build/lame.sh /src/build.sh
@@ -39,7 +40,8 @@ RUN sed -i '/--disable-frontend/a\  --disable-decoder' /src/build.sh && \
 # FFmpeg 9.1 is built without GPL, LGPLv3-only, and nonfree components.
 # Only selected audio decoders and MP3/WAV/FLAC output encoders are enabled.
 FROM emsdk-base AS ffmpeg-base
-ADD https://github.com/FFmpeg/FFmpeg.git#74e4393595cf2b5857f0da925c4e0dd74ea306e5 /src
+COPY ffmpeg-9.1-source.tar.gz /tmp/ffmpeg-9.1-source.tar.gz
+RUN mkdir -p /src && tar -xzf /tmp/ffmpeg-9.1-source.tar.gz --strip-components=1 -C /src
 WORKDIR /src
 COPY --from=lame-builder /opt /opt
 
