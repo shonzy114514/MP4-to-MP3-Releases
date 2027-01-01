@@ -46,5 +46,10 @@ jobs:
           grep -q "AbortController" index.html
           grep -q "allowedArtifactHosts" index.html
           grep -q "update-sources.json" index.html
+          grep -q "trustedArtifactCandidates" index.html
+          grep -q "setPrimaryAndBackup" index.html
+          grep -q "android-apk-backup" index.html
+          grep -q "windows-installer-backup" index.html
+          grep -q "windows-portable-backup" index.html
           grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json" index.html
           grep -q "raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json" index.html
