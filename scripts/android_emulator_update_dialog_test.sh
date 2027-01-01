@@ -26,7 +26,7 @@ tap_text() {
 }
 tap_update_button() {
   if grep -Fq '检查应用更新' "$LOCAL_UI"; then
-    tap_update_button
+    tap_text '检查应用更新'
   elif grep -Fq 'Check for updates' "$LOCAL_UI"; then
     tap_text 'Check for updates'
   else
@@ -59,7 +59,7 @@ if ! grep -Eq '检查应用更新|Check for updates' "$LOCAL_UI"; then
   sleep 2
   dump_ui
 fi
-tap_text '检查应用更新'
+tap_update_button
 wait_for_text '立即更新' 45
 grep -Fq '稍后提醒' "$LOCAL_UI"
 grep -Fq '不再提醒此版本' "$LOCAL_UI"
@@ -69,7 +69,7 @@ if [ "$MODE" = "v13" ]; then
   tap_text '不再提醒此版本'
   sleep 2
   wait_for_text '已关闭版本 1.7.1-test 的更新提醒' 8
-  tap_text '检查应用更新'
+  tap_update_button
   wait_for_text '已关闭此版本提醒' 20
   if grep -Fq '不再提醒此版本' "$LOCAL_UI"; then
     echo "Ignored version unexpectedly showed the update dialog again." >&2
@@ -82,7 +82,7 @@ elif [ "$MODE" = "v14" ]; then
   tap_text '稍后提醒'
   sleep 2
   wait_for_text '已暂缓更新' 8
-  tap_text '检查应用更新'
+  tap_update_button
   wait_for_text '立即更新' 45
   grep -Fq '1.7.2-test' "$LOCAL_UI"
   tap_text '稍后提醒'
