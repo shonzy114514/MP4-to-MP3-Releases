@@ -7,7 +7,9 @@ on:
       - "update-sources.json"
       - "index.html"
       - "update-routing.js"
+      - "audio-conversion.js"
       - "tests/website-update-routing.test.mjs"
+      - "tests/website-audio-conversion.test.mjs"
       - "docs/1.6-update-source-routing.md"
       - ".github/workflows/test-update-source-config.yml"
 
@@ -111,3 +113,4 @@ jobs:
           node --check /tmp/website-module.mjs
           node --check --input-type=module < update-routing.js
           node tests/website-update-routing.test.mjs
+          node tests/website-audio-conversion.test.mjs
