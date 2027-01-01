@@ -291,5 +291,7 @@ source = replace_once(source, """        content.addView(resultCard, LinearLayou
         tutorialCard.addView(tutorialBodyLabel, LinearLayout.LayoutParams(-1, -2))
         content.addView(tutorialCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
 
+        footerLabel = TextView(this).apply {""", "insert independent tutorial card")
+
 main.write_text(source, encoding="utf-8")
 print("Applied Android clip-range overlay.")
