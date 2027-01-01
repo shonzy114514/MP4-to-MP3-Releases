@@ -99,9 +99,11 @@ push_fixture_to() {
   return 1
 }
 
-if ! push_fixture_to /sdcard/Movies; then
-  echo "Movies storage was not writable; falling back to Android Downloads."
-  push_fixture_to /sdcard/Download
+# Use the standard Downloads directory: Android 15's SAF picker exposes it
+# consistently, while Movies may be hidden from the visible internal-storage list.
+if ! push_fixture_to /sdcard/Download; then
+  echo "Downloads storage was not writable; falling back to Android Movies."
+  push_fixture_to /sdcard/Movies
 fi
 adb shell ls -l "$REMOTE_FIXTURE"
 # Avoid kicking off a full media-library scan on the API 28 emulator; the Storage Access Framework can browse Movies directly.
