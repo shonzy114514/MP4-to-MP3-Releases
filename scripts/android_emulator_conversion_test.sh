@@ -9,13 +9,16 @@ REMOTE_FIXTURE="$REMOTE_DIR/android-clip-fixture.mp4"
 dump_ui() {
   local remote_path="$1"
   local local_path="$2"
-  for attempt in $(seq 1 10); do
-    adb shell uiautomator dump "$remote_path" >/dev/null 2>&1 || true
+  for attempt in $(seq 1 30); do
+    echo "Capturing Android UI hierarchy ($attempt/30): $remote_path"
+    adb shell uiautomator dump "$remote_path" >/tmp/uiautomator-dump.log 2>&1 || true
     if adb pull "$remote_path" "$local_path" >/dev/null 2>&1 && grep -q '<hierarchy' "$local_path"; then
+      echo "PASS: captured $remote_path"
       return 0
     fi
     sleep 2
   done
+  cat /tmp/uiautomator-dump.log || true
   echo "Unable to capture Android UI hierarchy: $remote_path" >&2
   adb shell dumpsys activity activities | tail -n 100 || true
   adb logcat -d -t 500 | tail -n 250 || true
@@ -45,7 +48,7 @@ fi
 CLIP_CONTROLS_READY=0
 for attempt in $(seq 1 10); do
   dump_ui /sdcard/clip-settings-ui.xml /tmp/clip-settings-ui.xml
-  EDIT_COUNT="$(grep -o 'class="android.widget.EditText"' /tmp/clip-settings-ui.xml | wc -l | tr -d ' ')"
+  EDIT_COUNT="$( (grep -o 'class="android.widget.EditText"' /tmp/clip-settings-ui.xml || true) | wc -l | tr -d ' ')"
   if [ "$EDIT_COUNT" -ge 2 ]; then
     CLIP_CONTROLS_READY=1
     break
