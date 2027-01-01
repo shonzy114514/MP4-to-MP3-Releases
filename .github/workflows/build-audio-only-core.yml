@@ -120,6 +120,7 @@ jobs:
             -t 5 -map 0:v:0 -map 1:a:0 -map 2:a:0 \
             -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \
             -movflags +faststart "$RUNNER_TEMP/website-fixture.mp4"
+          ffmpeg -hide_banner -loglevel error -i "$RUNNER_TEMP/website-fixture.mp4" -map 0:a:0 -vn -c:a libmp3lame -q:a 2 "$RUNNER_TEMP/website-mp3-fixture.mp3"
           python3 - <<'PY'
           import os
           import shutil
@@ -150,6 +151,8 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/website-e2e/node_modules" \
           WEBSITE_FIXTURE="$RUNNER_TEMP/website-fixture.mp4" \
           WEBSITE_LARGE_FIXTURE="$RUNNER_TEMP/website-large-fixture.mp4" \
+          WEBSITE_MP3_FIXTURE="$RUNNER_TEMP/website-mp3-fixture.mp3" \
+          REQUIRE_VAE_PROBE=1 \
           WEBSITE_BASE_URL="http://127.0.0.1:4174/" \
             node tests/website-audio-e2e.cjs
 
