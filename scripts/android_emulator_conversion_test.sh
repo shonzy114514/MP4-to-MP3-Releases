@@ -47,7 +47,7 @@ longpress_target() {
 adb install "$APK"
 ADB_READY=0
 for attempt in $(seq 1 6); do
-  if timeout 20s adb wait-for-device; then
+  if timeout 8s adb wait-for-device; then
     ADB_READY=1
     break
   fi
@@ -59,19 +59,24 @@ done
 [ "$ADB_READY" -eq 1 ] || { echo "ADB did not connect to the Android emulator." >&2; exit 1; }
 BOOT_READY=0
 for attempt in $(seq 1 30); do
-  if [ "$(timeout 10s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+  if [ "$(timeout 5s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
     BOOT_READY=1
     break
   fi
   sleep 2
 done
-[ "$BOOT_READY" -eq 1 ] || { echo "Android emulator storage did not finish booting." >&2; exit 1; }
+if [ "$BOOT_READY" -ne 1 ]; then
+  adb devices -l || true
+  adb logcat -d -t 300 | tail -n 150 || true
+  echo "Android emulator storage did not finish booting." >&2
+  exit 1
+fi
 
 push_fixture_to() {
   local directory="$1"
   local target="$directory/android-clip-fixture.mp4"
   for attempt in $(seq 1 5); do
-    if ! timeout 20s adb wait-for-device; then
+    if ! timeout 8s adb wait-for-device; then
       adb kill-server >/dev/null 2>&1 || true
       adb start-server >/dev/null 2>&1 || true
       sleep 2
