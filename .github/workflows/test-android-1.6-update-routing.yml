@@ -5,6 +5,7 @@ on:
     branches: [feature/1.6-domestic-update-routing]
     paths:
       - "scripts/apply_domestic_update_overlay.py"
+      - "scripts/apply_android_clip_overlay.py"
       - "update-sources.json"
       - ".github/workflows/test-android-1.6-update-routing.yml"
   workflow_dispatch:
@@ -54,6 +55,7 @@ jobs:
       - name: Apply 1.6 domestic-first update routing
         run: |
           python3 scripts/apply_domestic_update_overlay.py project
+          python3 scripts/apply_android_clip_overlay.py project
           SOURCE=project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q 'private fun fetchLatestUpdateManifest()' "$SOURCE"
           grep -q 'private fun startNextFullApkDownload()' "$SOURCE"
@@ -65,6 +67,10 @@ jobs:
           grep -q 'uri.port != -1 && uri.port != 443' "$SOURCE"
           grep -q 'private fun parseTrustedArtifactUrls(' "$SOURCE"
           grep -q 'private fun isTrustedUpdateUrl(' "$SOURCE"
+          grep -q 'private fun parseClipSelection()' "$SOURCE"
+          grep -q 'private data class ClipSelection' "$SOURCE"
+          grep -q 'val segmentDurationUs' "$SOURCE"
+          grep -q 'clipStartInput' "$SOURCE"
           grep -q 'latestApkUrls' "$SOURCE"
           grep -q 'latestPatchUrls' "$SOURCE"
           grep -q 'Full APK verification failed; trying the next trusted source' "$SOURCE"
