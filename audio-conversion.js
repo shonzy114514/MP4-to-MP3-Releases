@@ -1,3 +1,29 @@
+const MIB = 1024 * 1024;
+
+/**
+ * Select a conservative WORKERFS threshold from browser-reported device
+ * capacity. deviceMemory is approximate and optional; unknown values fall
+ * back to the previously tested 128 MiB threshold.
+ */
+export function getWorkerFsThresholdBytes({ deviceMemoryGiB, hardwareConcurrency } = {}) {
+  let threshold = 128 * MIB;
+  const memory = Number(deviceMemoryGiB);
+  if (Number.isFinite(memory) && memory > 0) {
+    threshold = Math.min(threshold, Math.max(32 * MIB, Math.floor(memory * 32 * MIB)));
+  }
+  const cores = Number(hardwareConcurrency);
+  if (Number.isFinite(cores) && cores > 0 && cores <= 2) {
+    threshold = Math.min(threshold, 64 * MIB);
+  }
+  return threshold;
+}
+
+export function shouldUseWorkerFs(fileSizeBytes, options = {}) {
+  if (options.force === true) return true;
+  const size = Number(fileSizeBytes);
+  return Number.isFinite(size) && size >= getWorkerFsThresholdBytes(options);
+}
+
 const FORMATS = Object.freeze({
   mp3: Object.freeze({
     extension: 'mp3',
