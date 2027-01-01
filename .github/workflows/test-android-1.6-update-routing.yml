@@ -1,0 +1,62 @@
+name: Build Android 1.6 update routing verification
+
+on:
+  push:
+    branches: [feature/1.6-domestic-update-routing]
+    paths:
+      - "scripts/apply_domestic_update_overlay.py"
+      - ".github/workflows/test-android-1.6-update-routing.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and extract current Android source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.5.1 --repo shonzy114514/MP4-to-MP3-Releases --pattern "Video-Audio-Extractor-1.5.1-source.zip" --dir source
+          unzip -t source/Video-Audio-Extractor-1.5.1-source.zip
+          mkdir project
+          unzip -q source/Video-Audio-Extractor-1.5.1-source.zip -d project
+      - name: Apply 1.6 domestic-first update routing
+        run: |
+          python3 scripts/apply_domestic_update_overlay.py project
+          grep -q 'private fun fetchLatestUpdateManifest()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'private fun startNextFullApkDownload()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'private fun downloadToVerifiedFile(' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'update-sources.json' project/app/src/main/assets/update-sources.json
+          python3 -m json.tool project/app/src/main/assets/update-sources.json > /dev/null
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compile debug APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Verify debug APK
+        run: |
+          APK=project/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.shonzy.mp3converter' versionCode='9' versionName='1.5.1'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-1.6-update-routing-debug-verification
+          path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
