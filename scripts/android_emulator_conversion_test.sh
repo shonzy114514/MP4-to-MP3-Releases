@@ -50,6 +50,16 @@ adb shell ls -l "$REMOTE_FIXTURE"
 # Avoid kicking off a full media-library scan on the API 28 emulator; the Storage Access Framework can browse Movies directly.
 adb shell monkey -p com.shonzy.mp3converter 1
 sleep 5
+# The hosted Android 15 emulator can stall Pixel Launcher during first boot.
+# Recover the system ANR dialog before judging the app's own startup state.
+dump_ui /sdcard/launch-ui.xml /tmp/launch-ui.xml
+if grep -qi "Pixel Launcher isn't responding" /tmp/launch-ui.xml; then
+  echo "Recovering the Android emulator launcher ANR (not an app crash)."
+  tap_target /tmp/launch-ui.xml wait 0
+  sleep 8
+  adb shell monkey -p com.shonzy.mp3converter 1
+  sleep 5
+fi
 if ! adb shell pidof com.shonzy.mp3converter >/dev/null; then
   adb logcat -d -s AndroidRuntime:E
   echo "Android app process did not remain alive after launch." >&2
