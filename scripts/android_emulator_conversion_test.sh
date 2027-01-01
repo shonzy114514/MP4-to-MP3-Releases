@@ -104,13 +104,38 @@ if [ ! -s /tmp/android-mp3-files.txt ]; then
   exit 1
 fi
 
-MP3_PATH="$(head -n 1 /tmp/android-mp3-files.txt | tr -d '\\r')"
-if [[ "$MP3_PATH" == /sdcard/* || "$MP3_PATH" == /storage/* ]]; then
-  adb pull "$MP3_PATH" /tmp/android-clip-output.mp3
-else
-  adb exec-out run-as com.shonzy.mp3converter cat "$MP3_PATH" > /tmp/android-clip-output.mp3
+echo "MP3 candidates found:"
+while IFS= read -r candidate; do
+  candidate="$(printf '%s' "$candidate" | tr -d '\\r')"
+  [ -n "$candidate" ] || continue
+  if [[ "$candidate" == /sdcard/* || "$candidate" == /storage/* ]]; then
+    adb shell ls -l "$candidate" || true
+    adb pull "$candidate" /tmp/android-candidate.mp3 >/dev/null 2>&1 || continue
+  else
+    adb exec-out run-as com.shonzy.mp3converter cat "$candidate" > /tmp/android-candidate.mp3 || continue
+  fi
+  bytes="$(wc -c < /tmp/android-candidate.mp3 | tr -d ' ')"
+  echo "Candidate: $candidate ($bytes bytes)"
+  if duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/android-candidate.mp3 2>/tmp/android-ffprobe-error.txt)" && [ -n "$duration" ]; then
+    cp /tmp/android-candidate.mp3 /tmp/android-clip-output.mp3
+    echo "Valid MP3 candidate duration: $duration"
+    break
+  else
+    cat /tmp/android-ffprobe-error.txt
+    xxd -l 64 /tmp/android-candidate.mp3 || true
+  fi
+done < /tmp/android-mp3-files.txt
+
+if [ ! -s /tmp/android-clip-output.mp3 ]; then
+  echo "Android diagnostic log:"
+  adb exec-out run-as com.shonzy.mp3converter cat files/diagnostics.log || true
+  echo "Android output file listing:"
+  adb shell find /sdcard/Download/MP4转MP3 -maxdepth 1 -type f -ls 2>/dev/null || true
+  echo "Android runtime errors:"
+  adb logcat -d -t 1000 -s AndroidRuntime:E || true
+  echo "No valid MP3 was produced by Android conversion." >&2
+  exit 1
 fi
-test -s /tmp/android-clip-output.mp3
 python3 -c "import subprocess; d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/android-clip-output.mp3']).decode()); assert 1.5 <= d <= 2.8, f'Expected ~2s Android clip, got {d:.3f}s'; print(f'PASS: Android MediaExtractor/MediaCodec/LAME produced a {d:.2f}s MP3 clip from a real MP4 fixture.')"
 if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then
   adb logcat -d -s AndroidRuntime:E
