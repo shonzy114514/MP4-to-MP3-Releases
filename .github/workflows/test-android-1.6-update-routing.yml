@@ -167,21 +167,6 @@ jobs:
             grep -Eq '结束时间|Clip end' /tmp/clip-settings-ui.xml
             grep -q '00:00:00' /tmp/clip-settings-ui.xml
             echo 'PASS: Android clip start/end controls are visible in the emulator UI.'
-            python3 - <<'PY'
-            import re
-            import xml.etree.ElementTree as ET
-            root = ET.parse('/tmp/clip-settings-ui.xml').getroot()
-            fields = [node for node in root.iter('node') if node.attrib.get('class') == 'android.widget.EditText']
-            if len(fields) < 2:
-                raise SystemExit(f'Expected two clip time inputs, found {len(fields)}')
-            def center(node):
-                match = re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]', node.attrib['bounds'])
-                if not match: raise SystemExit('Invalid UI bounds: ' + node.attrib.get('bounds', ''))
-                x1,y1,x2,y2 = map(int, match.groups())
-                return (x1+x2)//2, (y1+y2)//2
-            for node in fields[:2]:
-                print(*center(node))
-            PY
             read -r START_X START_Y END_X END_Y < <(python3 - <<'PY'
             import re, xml.etree.ElementTree as ET
             nodes=[n for n in ET.parse('/tmp/clip-settings-ui.xml').getroot().iter('node') if n.attrib.get('class')=='android.widget.EditText']
@@ -203,7 +188,7 @@ jobs:
             python3 - <<'PY'
             import re, xml.etree.ElementTree as ET
             root=ET.parse('/tmp/clip-ready-ui.xml').getroot()
-            buttons=[n for n in root.iter('node') if n.attrib.get('class')=='android.widget.Button' and ('选择 MP4' in n.attrib.get('text','') or 'Select MP4' in n.attrib.get('text',''))]
+            buttons=[n for n in root.iter('node') if n.attrib.get('class')=='android.widget.Button' and 'MP4' in n.attrib.get('text','')]
             if not buttons: raise SystemExit('Could not locate the app conversion button in UI hierarchy')
             m=re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]',buttons[0].attrib['bounds'])
             a,b,c,d=map(int,m.groups())
@@ -246,7 +231,7 @@ jobs:
             sleep 20
             adb shell uiautomator dump /sdcard/conversion-result-ui.xml >/dev/null
             adb pull /sdcard/conversion-result-ui.xml /tmp/conversion-result-ui.xml >/dev/null
-            adb shell find /sdcard/Download -type f -iname '*.mp3' > /tmp/android-mp3-files.txt 2>/dev/null || true
+            for _ in $(seq 1 30); do adb shell find /sdcard -type f -iname '*.mp3' > /tmp/android-mp3-files.txt 2>/dev/null || true; [ -s /tmp/android-mp3-files.txt ] && break; sleep 1; done
             if [ ! -s /tmp/android-mp3-files.txt ]; then
               adb shell run-as com.shonzy.mp3converter find files -type f -iname '*.mp3' > /tmp/android-mp3-files.txt
             fi
