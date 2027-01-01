@@ -50,7 +50,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           source = Path("project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt").read_text(encoding="utf-8").splitlines()
-          for term in ("downloadToVerifiedFile(", "downloadFullApkUpdate()", "applyPatch", "startNextFullApkDownload()"):
+          for term in ("downloadToVerifiedFile(", "private fun downloadToFile(", "private fun installDownloadedApk(", "downloadFullApkUpdate()", "applyPatch", "startNextFullApkDownload()"):
               hits = [i for i, line in enumerate(source) if term in line]
               print(f"--- {term}: {len(hits)} matches ---")
               for i in hits[:3]:
