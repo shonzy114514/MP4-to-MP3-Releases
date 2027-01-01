@@ -289,7 +289,20 @@ helper = '''    private fun loadUpdateSourceConfig(): JSONObject {
 source = replace_once(
     source,
     '    private fun checkForUpdates() {',
-    helper + '    private fun checkForUpdates() {',
+    helper + '''    private fun checkForUpdates() {
+        // Keep network/VPN guidance visible without replacing live update status text.
+        val updateParent = updateStatus.parent as? android.view.ViewGroup
+        if (updateParent != null && updateParent.findViewWithTag<android.view.View>("update-network-guidance") == null) {
+            val hint = android.widget.TextView(this).apply {
+                tag = "update-network-guidance"
+                text = "网络连接提示：更新下载可能受到 VPN、代理或网络线路影响。若下载失败或速度异常，可尝试切换网络，或调整 VPN/代理设置后重试；关闭 VPN 并不保证一定能解决问题。"
+                textSize = 12f
+                setTextColor(android.graphics.Color.GRAY)
+                setPadding(0, 8, 0, 8)
+            }
+            updateParent.addView(hint)
+        }
+''',
     "manifest resolver helper insertion"
 )
 
