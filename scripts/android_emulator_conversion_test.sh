@@ -98,6 +98,12 @@ fi
 
 sleep 20
 dump_ui /sdcard/conversion-result-ui.xml /tmp/conversion-result-ui.xml
+# Dismiss Android's first-run immersive-mode confirmation if it covers the app.
+if grep -qi 'text="Got it"\|content-desc="Got it"' /tmp/conversion-result-ui.xml; then
+  tap_target /tmp/conversion-result-ui.xml gotit 0
+  sleep 2
+  dump_ui /sdcard/conversion-result-ui-after-prompt.xml /tmp/conversion-result-ui.xml
+fi
 for _ in $(seq 1 30); do
   adb shell find /sdcard -type f -iname '*.mp3' > /tmp/android-mp3-files.txt 2>/dev/null || true
   [ -s /tmp/android-mp3-files.txt ] && break
