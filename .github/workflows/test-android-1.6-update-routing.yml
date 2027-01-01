@@ -6,6 +6,7 @@ on:
     paths:
       - "scripts/apply_domestic_update_overlay.py"
       - "scripts/apply_android_clip_overlay.py"
+      - "scripts/android_emulator_ui_tap.py"
       - "update-sources.json"
       - ".github/workflows/test-android-1.6-update-routing.yml"
   workflow_dispatch:
