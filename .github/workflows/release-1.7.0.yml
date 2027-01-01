@@ -200,6 +200,7 @@ jobs:
             release-assets/v1.6.1-to-v1.7.0.patch
             release-assets/latest.json
             release-assets/Video-Audio-Extractor-1.7.0-source.zip
+            release-assets/apply_android_17_update_dialog.py
             release-assets/THIRD_PARTY_LICENSES.zip
             release-assets/LICENSE
             release-assets/THIRD_PARTY_NOTICES.md
