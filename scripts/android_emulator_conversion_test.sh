@@ -116,6 +116,27 @@ else
     tap_target /tmp/picker-roots-ui.xml storage 0
     sleep 3
     dump_ui /sdcard/picker-storage-ui.xml /tmp/picker-storage-ui.xml
+    # The storage root opens as a two-column folder grid; Movies may be below
+    # the first viewport. Switch to list mode and scroll until it is visible.
+    if ! grep -qi 'Movies' /tmp/picker-storage-ui.xml; then
+      tap_target /tmp/picker-storage-ui.xml listview 0
+      sleep 2
+      dump_ui /sdcard/picker-storage-list-ui.xml /tmp/picker-storage-ui.xml
+    fi
+    for attempt in $(seq 1 8); do
+      if grep -qi 'Movies' /tmp/picker-storage-ui.xml; then
+        break
+      fi
+      echo "Scrolling Android internal storage to find Movies ($attempt/8)."
+      adb shell input swipe 540 1500 540 650 450
+      sleep 1
+      dump_ui /sdcard/picker-storage-scroll-ui.xml /tmp/picker-storage-ui.xml
+    done
+    grep -qi 'Movies' /tmp/picker-storage-ui.xml || {
+      echo "Movies folder is not visible in Android internal storage after scrolling." >&2
+      cat /tmp/picker-storage-ui.xml
+      exit 1
+    }
     tap_target /tmp/picker-storage-ui.xml movies 0
     sleep 3
     dump_ui /sdcard/picker-movies-ui.xml /tmp/picker-movies-ui.xml
