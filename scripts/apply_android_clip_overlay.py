@@ -245,18 +245,9 @@ replacement = anchor + """
                     "1. Selecione um ficheiro de vídeo compatível.\\n2. Defina o início e o fim, se necessário.\\n3. Toque em “Selecionar vídeo e extrair áudio”.\\n4. No fim, pré-visualize o áudio ou consulte a localização na secção Resultado acima."
                 ),"""
 source = replace_once(source, anchor, replacement, "clip translations")
-source = replace_once(source, """        formatsLabel.text = text("formats")
-        clipStartLabel.text = text("clipStart")
-        clipEndLabel.text = text("clipEnd")
-        clipHintLabel.text = text("clipHint")
-        resultHeadingLabel.text = text("result")""", """        formatsLabel.text = text("formats")
-        clipStartLabel.text = text("clipStart")
-        clipEndLabel.text = text("clipEnd")
-        clipHintLabel.text = text("clipHint")
-        resultHeadingLabel.text = text("result")
+source = replace_once(source, """        resultHeadingLabel.text = text("result")""", """        resultHeadingLabel.text = text("result")
         tutorialHeadingLabel.text = text("tutorial")
-        tutorialBodyLabel.text = text("tutorialBody")
-        previewButton.text = text("preview")""", "apply clip translations")
+        tutorialBodyLabel.text = text("tutorialBody")""", "apply tutorial translations")
 
 source = replace_once(source, """            text = "选择一个 MP4 文件，开始提取音频。"
 """, """            text = "等待选择视频文件。"
