@@ -221,6 +221,7 @@ import { fetchJsonFromSources, isHttpsUrl, isValidUpdateHost } from './update-ro
 import { shouldUseWorkerFs, buildAudioConversionArgs, buildOutputFileName, getAudioOutputConfig, planAudioExtraction, validateAudioOutputProbe } from './audio-conversion.js';
 const $=id=>document.getElementById(id);
 let selected=null,engine=null,outputUrl=null,busy=false,classWorkerURL=null;
+const debugConversion=new URLSearchParams(location.search).get('debugFFmpeg')==='1';
 function status(s,error=false){$('status').textContent=s;$('status').className='status'+(error?' error':'')}
 function progress(n){$('progress').style.width=Math.max(0,Math.min(100,n))+'%'}
 async function probeMedia(path,label){
@@ -254,7 +255,6 @@ $('convert').addEventListener('click',async()=>{
   if(!engine){
    engine=new FFmpeg();
    engine.on('progress',({progress:p})=>progress(5+Math.round(p*90)));
-   const debugConversion=new URLSearchParams(location.search).get('debugFFmpeg')==='1';
    engine.on('log',({message})=>{if(message){if(debugConversion)console.info('[FFmpeg] '+message);status('正在转换音频……')}});
   }
   if(!engine.loaded){
