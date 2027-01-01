@@ -1,4 +1,4 @@
-name: Vendor FFmpeg web assets
+name: Legacy FFmpeg WASM vendor (blocked)
 
 on:
   workflow_dispatch:
@@ -16,51 +16,8 @@ jobs:
           ref: ${{ github.ref }}
           persist-credentials: true
 
-      - name: Download pinned FFmpeg browser assets and record checksums
-        shell: bash
-        env:
-          TARGET_BRANCH: ${{ github.ref_name }}
+      - name: Block the nonfree upstream core
         run: |
-          set -euo pipefail
-          mkdir -p vendor/ffmpeg
-          BASE_FFMPEG="https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm"
-          BASE_CORE="https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm"
-          for file in index.js classes.js const.js errors.js utils.js types.js worker.js; do
-            curl --fail --location --retry 3 --output "vendor/ffmpeg/$file" "$BASE_FFMPEG/$file"
-            test -s "vendor/ffmpeg/$file"
-          done
-          for file in ffmpeg-core.js ffmpeg-core.wasm; do
-            curl --fail --location --retry 3 --output "vendor/ffmpeg/$file" "$BASE_CORE/$file"
-            test -s "vendor/ffmpeg/$file"
-          done
-          cat > vendor/ffmpeg/BUILD-INFO.md <<'EOF'
-          # Vendored FFmpeg WebAssembly assets
-
-          - Wrapper: `@ffmpeg/ffmpeg@0.12.10`
-          - Core: `@ffmpeg/core@0.12.6`
-          - Wrapper assets: https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/
-          - Core assets: https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm/
-          - Package and upstream licensing notes: `../../THIRD_PARTY_NOTICES.md`
-          - MIT license text: `../../THIRD_PARTY_LICENSES/MIT-ffmpeg-wasm.txt`
-          - FFmpeg license texts: `../../THIRD_PARTY_LICENSES/GPL-2.0.txt` and `../../THIRD_PARTY_LICENSES/LGPL-2.1.txt`
-
-          The exact core 0.12.6 source revision and external-library build configuration remain a release audit gate. Do not infer the effective license solely from npm package metadata.
-          EOF
-          find vendor/ffmpeg -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > vendor/ffmpeg/SHA256SUMS.txt
-          echo "Downloaded and hashed pinned FFmpeg assets:"
-          du -h vendor/ffmpeg/*
-          cat vendor/ffmpeg/SHA256SUMS.txt
-
-      - name: Commit vendored assets to the selected branch
-        env:
-          TARGET_BRANCH: ${{ github.ref_name }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/ffmpeg
-          if git diff --cached --quiet; then
-            echo "FFmpeg assets and checksums are already up to date."
-          else
-            git commit -m "Vendor pinned FFmpeg web assets with checksums"
-            git push origin "HEAD:$TARGET_BRANCH"
-          fi
+          echo "::error::@ffmpeg/core@0.12.6 upstream build enables --enable-nonfree and must not be redistributed."
+          echo "Build a clean, pinned, nonfree-free FFmpeg WebAssembly core before updating vendor/ffmpeg."
+          exit 1

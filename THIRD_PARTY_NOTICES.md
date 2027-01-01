@@ -27,15 +27,16 @@ This notice is informational and is not a substitute for reviewing upstream lice
 
 ## WebAssembly FFmpeg
 
-The web converter vendors the following packages from unpkg at the exact versions used by the application:
+The web converter currently vendors:
+- `@ffmpeg/ffmpeg@0.12.10` — JavaScript wrapper, MIT license. The upstream MIT notice is included as `THIRD_PARTY_LICENSES/MIT-ffmpeg-wasm.txt`.
+- `@ffmpeg/core@0.12.6` — FFmpeg WebAssembly core. Although its npm package metadata says MIT, the upstream v0.12.10 source/build lineage for core 0.12.6 uses `--enable-gpl` and `--enable-nonfree`, and builds x264, x265, and FDK-AAC. FFmpeg's legal guidance states that `--enable-nonfree` builds are unredistributable. The current core must not be included in the 1.7 release.
 
-- `@ffmpeg/ffmpeg@0.12.10` — the JavaScript wrapper package declares MIT. Its upstream license text is included as `THIRD_PARTY_LICENSES/MIT-ffmpeg-wasm.txt`.
-- `@ffmpeg/core@0.12.6` — this package contains WebAssembly compiled from FFmpeg C code. The npm package metadata declares MIT, while the upstream ffmpeg.wasm FAQ states that the core follows GPL-2.0-or-later and the licenses of FFmpeg and its external libraries. Treat the core as GPL-2.0-or-later for distribution review until the exact 0.12.6 core source and build configuration are pinned and reconciled.
+The upstream build recipe inspected is https://github.com/ffmpegwasm/ffmpeg.wasm-core/blob/n4.3.1-wasm/wasm/build-scripts/configure-ffmpeg.sh. The source repository is archived. A replacement core must be built from pinned sources without `--enable-nonfree`, with the effective FFmpeg and external-library licenses recorded, corresponding source provided, and output hashes verified.
 
-The applicable GPL-2.0 and LGPL-2.1 license texts are included in `THIRD_PARTY_LICENSES/GPL-2.0.txt` and `THIRD_PARTY_LICENSES/LGPL-2.1.txt`. These texts do not replace the need to identify the exact FFmpeg revision, build flags, and every enabled external library. The 1.7 release gate remains open until the corresponding source and license notices for the exact core build are included.
+The MIT, GPL-2.0, and LGPL-2.1 license texts are included in `THIRD_PARTY_LICENSES`. These notices do not grant codec patent rights and do not by themselves prove that a binary build is redistributable. See `docs/1.7-architecture-and-compliance.md` and `docs/1.7-release-gate.json`.
 
 Upstream references:
 - https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.12.10
-- https://unpkg.com/@ffmpeg/core@0.12.6/package.json
+- https://github.com/ffmpegwasm/ffmpeg.wasm-core/tree/n4.3.1-wasm
 - https://ffmpegwasm.netlify.app/docs/faq/
 - https://ffmpeg.org/legal.html

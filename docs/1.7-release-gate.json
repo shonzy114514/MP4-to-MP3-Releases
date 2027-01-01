@@ -1,12 +1,12 @@
 {
   "version": "1.7.0",
-  "status": "pending",
+  "status": "blocked",
   "checks": {
-    "web_ffmpeg_core_0_12_6_source_and_effective_license": "pending",
+    "web_ffmpeg_core_0_12_6_source_and_effective_license": "blocked_nonfree_upstream_build",
     "windows_ffmpeg_9_1_corresponding_sources_and_external_library_licenses": "pending",
     "codec_patent_and_distribution_region_review": "pending",
     "three_platform_format_matrix_and_real_fixture_validation": "pending",
     "production_signed_android_and_windows_update_regression": "pending"
   },
-  "note": "Do not publish the 1.7.0 production releases until every check is approved with evidence."
+  "note": "The existing @ffmpeg/core@0.12.6 WebAssembly build uses --enable-nonfree and cannot be redistributed under FFmpeg's stated terms. Do not publish 1.7.0 until a clean replacement core is built and every check is approved with evidence."
 }
