@@ -171,7 +171,7 @@ jobs:
             import re, xml.etree.ElementTree as ET
             nodes=[n for n in ET.parse('/tmp/clip-settings-ui.xml').getroot().iter('node') if n.attrib.get('class')=='android.widget.EditText']
             for n in nodes[:2]:
-                a,b,c,d=map(int,re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]',n.attrib['bounds']).groups())
+                a,b,c,d=map(int,re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.attrib['bounds']).groups())
                 print((a+c)//2,(b+d)//2,end=' ')
             print()
             PY
@@ -190,7 +190,7 @@ jobs:
             root=ET.parse('/tmp/clip-ready-ui.xml').getroot()
             buttons=[n for n in root.iter('node') if n.attrib.get('class')=='android.widget.Button' and 'MP4' in n.attrib.get('text','')]
             if not buttons: raise SystemExit('Could not locate the app conversion button in UI hierarchy')
-            m=re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]',buttons[0].attrib['bounds'])
+            m=re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',buttons[0].attrib['bounds'])
             a,b,c,d=map(int,m.groups())
             print((a+c)//2,(b+d)//2)
             PY
@@ -199,7 +199,7 @@ jobs:
             root=ET.parse('/tmp/clip-ready-ui.xml').getroot()
             nodes=[n for n in root.iter('node') if n.attrib.get('class')=='android.widget.Button' and ('选择 MP4' in n.attrib.get('text','') or 'Select MP4' in n.attrib.get('text',''))]
             if not nodes: raise SystemExit('Conversion button not found')
-            a,b,c,d=map(int,re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]',nodes[0].attrib['bounds']).groups())
+            a,b,c,d=map(int,re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',nodes[0].attrib['bounds']).groups())
             print((a+c)//2,(b+d)//2)
             PY
             )
@@ -215,7 +215,7 @@ jobs:
                 print('Picker did not show fixture immediately; hierarchy follows:')
                 for n in root.iter('node'): print(n.attrib.get('text',''), n.attrib.get('content-desc',''), n.attrib.get('bounds',''))
                 raise SystemExit('Test MP4 is not visible in the Android document picker')
-            a,b,c,d=map(int,re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]',nodes[0].attrib['bounds']).groups())
+            a,b,c,d=map(int,re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',nodes[0].attrib['bounds']).groups())
             print((a+c)//2,(b+d)//2)
             PY
             read -r FILE_X FILE_Y < <(python3 - <<'PY'
@@ -223,7 +223,7 @@ jobs:
             root=ET.parse('/tmp/picker-ui.xml').getroot()
             nodes=[n for n in root.iter('node') if 'android-clip-fixture.mp4' in n.attrib.get('text','') or 'android-clip-fixture.mp4' in n.attrib.get('content-desc','')]
             if not nodes: raise SystemExit('Fixture missing from picker')
-            a,b,c,d=map(int,re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]',nodes[0].attrib['bounds']).groups())
+            a,b,c,d=map(int,re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',nodes[0].attrib['bounds']).groups())
             print((a+c)//2,(b+d)//2)
             PY
             )
