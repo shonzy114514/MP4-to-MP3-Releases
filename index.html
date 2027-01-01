@@ -54,6 +54,7 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(
 <div class="footer"><a href="https://github.com/shonzy114514/MP4-to-MP3-Releases">GitHub 项目与源码</a><a href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases">全部平台版本</a></div>
 </main>
 <script type="module">
+import { fetchJsonFromSources } from './update-routing.js';
 const $=id=>document.getElementById(id);
 let selected=null,engine=null,outputUrl=null,busy=false,classWorkerURL=null;
 function status(s,error=false){$('status').textContent=s;$('status').className='status'+(error?' error':'')}
@@ -147,25 +148,6 @@ function setPrimaryAndBackup(primaryId,backupId,urls){
  else{backup.removeAttribute('href');backup.classList.remove('visible');}
 }
 
-async function fetchJsonFromSources(urls,validate){
- const failures=[];
- for(const url of urls){
-  for(let attempt=1;attempt<=2;attempt++){
-   const controller=new AbortController();
-   const timer=setTimeout(()=>controller.abort(),15000);
-   try{
-    const response=await fetch(url,{cache:'no-store',signal:controller.signal});
-    if(!response.ok) throw new Error('HTTP '+response.status);
-    if(!isTrustedUpdateUrl(response.url)) throw new Error('Update manifest redirected to an untrusted host');
-    const value=await response.json();
-    if(!validate(value)) throw new Error('Metadata is incomplete or contains an untrusted URL');
-    return value;
-   }catch(error){failures.push(url+' ('+attempt+'): '+(error?.message||String(error)));}
-   finally{clearTimeout(timer);}
-  }
- }
- throw new Error('所有更新清单源均不可用或内容无效：'+failures.join('；'));
-}
 
 // Populate Android downloads from Android's independent release metadata.
 (async()=>{
@@ -173,7 +155,8 @@ async function fetchJsonFromSources(urls,validate){
  try{
   const meta=await fetchJsonFromSources(
    await getManifestSources('androidManifestUrl','https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json'),
-   value=>Boolean(value?.versionName&&trustedArtifactCandidates(value,'apkUrls','apkUrl').length&&value?.releaseUrl&&isTrustedUpdateUrl(value.releaseUrl))
+   value=>Boolean(value?.versionName&&trustedArtifactCandidates(value,'apkUrls','apkUrl').length&&value?.releaseUrl&&isTrustedUpdateUrl(value.releaseUrl)),
+   isTrustedUpdateUrl
   );
   setPrimaryAndBackup('android-apk','android-apk-backup',trustedArtifactCandidates(meta,'apkUrls','apkUrl'));
   document.getElementById('android-release').href=meta.releaseUrl;
@@ -190,7 +173,8 @@ async function fetchJsonFromSources(urls,validate){
  try{
   const meta=await fetchJsonFromSources(
    await getManifestSources('windowsManifestUrl','https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json'),
-   value=>Boolean(value?.versionName&&trustedArtifactCandidates(value,'installerUrls','installerUrl').length&&trustedArtifactCandidates(value,'portableUrls','portableUrl').length)
+   value=>Boolean(value?.versionName&&trustedArtifactCandidates(value,'installerUrls','installerUrl').length&&trustedArtifactCandidates(value,'portableUrls','portableUrl').length),
+   isTrustedUpdateUrl
   );
   setPrimaryAndBackup('windows-installer','windows-installer-backup',trustedArtifactCandidates(meta,'installerUrls','installerUrl'));
   setPrimaryAndBackup('windows-portable','windows-portable-backup',trustedArtifactCandidates(meta,'portableUrls','portableUrl'));
