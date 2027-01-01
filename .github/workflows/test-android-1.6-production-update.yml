@@ -98,7 +98,4 @@ jobs:
             adb install release-apks/old/Video-Audio-Extractor-1.6.0.apk
             adb install -r release-apks/new/Video-Audio-Extractor-1.6.1.apk
             adb shell dumpsys package com.shonzy.mp3converter | grep -E 'versionCode=11'
-            export APK_PATH=release-apks/new/Video-Audio-Extractor-1.6.1.apk
-            export SKIP_APK_INSTALL=true
-            export APP_VERSION_LABEL="Android 1.6.1 production-signed APK after 1.6.0 in-place update"
-            bash scripts/android_emulator_conversion_test.sh
+            APK_PATH=release-apks/new/Video-Audio-Extractor-1.6.1.apk SKIP_APK_INSTALL=true APP_VERSION_LABEL="Android 1.6.1 production-signed APK after 1.6.0 in-place update" bash scripts/android_emulator_conversion_test.sh
