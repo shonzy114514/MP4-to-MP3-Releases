@@ -14,7 +14,7 @@ on:
 
 concurrency:
   group: android-1.6-emulator-regression
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
