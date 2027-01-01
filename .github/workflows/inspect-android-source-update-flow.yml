@@ -1,0 +1,43 @@
+name: Inspect Android 1.5.1 update client source
+
+on:
+  push:
+    branches: [feature/1.6-domestic-update-routing]
+    paths:
+      - ".github/workflows/inspect-android-source-update-flow.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and inspect the published Android source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.5.1 --repo shonzy114514/MP4-to-MP3-Releases --pattern "Video-Audio-Extractor-1.5.1-source.zip" --dir source
+          mkdir project
+          unzip -q source/Video-Audio-Extractor-1.5.1-source.zip -d project
+          test -f project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt")
+          lines=p.read_text(encoding="utf-8").splitlines()
+          hits=[i for i,line in enumerate(lines) if any(k in line.lower() for k in ("latest.json","raw.githubusercontent.com","downloadmanager","checkupdate","checkforupdates"))]
+          print(f"Found {len(hits)} update-related source anchors.")
+          shown=set()
+          for i in hits:
+              start=max(0,i-7); end=min(len(lines),i+19)
+              if any(n in shown for n in range(start,end)): continue
+              print(f"--- MainActivity.kt:{start+1}-{end} ---")
+              for n in range(start,end):
+                  print(f"{n+1}: {lines[n]}")
+                  shown.add(n)
+          for start, end in ((89, 160), (465, 630), (623, 680)):
+              print(f"--- MainActivity.kt:{start+1}-{min(end, len(lines))} ---")
+              for n in range(start, min(end, len(lines))):
+                  print(f"{n+1}: {lines[n]}")
+          PY
