@@ -51,6 +51,8 @@ RUN bash -x /src/build.sh \
     --disable-version3 \
     --disable-nonfree \
     --enable-small \
+    --disable-avdevice \
+    --disable-swscale \
     --enable-protocol=file,pipe \
     --enable-demuxer=mov,matroska,avi,webm,mpegts,mpeg,flv,asf,ogg,wav,mp3,aac,flac,ac3,ape,amr,rm,caf,aiff,au,mxf,nut,wtv,gxf \
     --enable-parsers \
