@@ -143,6 +143,7 @@ async function fetchJsonFromSources(urls,validate){
    try{
     const response=await fetch(url,{cache:'no-store',signal:controller.signal});
     if(!response.ok) throw new Error('HTTP '+response.status);
+    if(!isTrustedUpdateUrl(response.url)) throw new Error('Update manifest redirected to an untrusted host');
     const value=await response.json();
     if(!validate(value)) throw new Error('Metadata is incomplete or contains an untrusted URL');
     return value;
