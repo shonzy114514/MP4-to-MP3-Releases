@@ -2,7 +2,10 @@
   "portableUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.6.1.1/Video-Audio-Extractor-Windows-x64-portable.zip",
   "installerSha256": "23317839d8df5ff3512c4bb2d459002234c56d1dd57c5854c69600cadb742db2",
   "releaseName": "Video Audio Extractor Windows 1.6.1.1",
-  "changelog": [],
+  "changelog": [
+    "修正 Windows 应用内版本显示与更新版本判断。",
+    "同步安装器版本标记，保留 1.6.1 功能。"
+  ],
   "deltaSha256": "6d6929a179f3016d67297b5742dbb5cac62355786ca67538786948b12601dd15",
   "versionName": "1.6.1.1",
   "portableSha256": "04b4a3e002c6b45e8391d7fced594efb05bd251d7e22def28a1fe78e308e7be5",
