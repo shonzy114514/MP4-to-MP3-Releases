@@ -184,6 +184,7 @@ helper = '''    private fun loadUpdateSourceConfig(): JSONObject {
     private fun isTrustedUpdateUrl(value: String, config: JSONObject): Boolean {
         val uri = Uri.parse(value)
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (!uri.userInfo.isNullOrBlank()) return false
         if (uri.port != -1 && uri.port != 443) return false
         val host = uri.host?.lowercase(java.util.Locale.US) ?: return false
         val allowed = mutableSetOf("github.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
