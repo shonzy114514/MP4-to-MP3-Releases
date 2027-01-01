@@ -11,6 +11,7 @@ on:
       - "scripts/android_emulator_conversion_test.sh"
       - "update-sources.json"
       - ".github/workflows/test-android-1.6-update-routing.yml"
+      - ".github/workflows/release-1.6.1.yml"
   workflow_dispatch:
 
 concurrency:
@@ -47,7 +48,7 @@ jobs:
               return mapping
 
           UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, construct_unique_mapping)
-          for workflow in ('.github/workflows/test-android-1.6-update-routing.yml', '.github/workflows/test-update-source-config.yml'):
+          for workflow in ('.github/workflows/test-android-1.6-update-routing.yml', '.github/workflows/test-update-source-config.yml', '.github/workflows/release-1.6.1.yml'):
               yaml.load(Path(workflow).read_text(encoding='utf-8'), Loader=UniqueLoader)
               print(f'PASS: {workflow} has valid YAML and no duplicate keys.')
           PY
