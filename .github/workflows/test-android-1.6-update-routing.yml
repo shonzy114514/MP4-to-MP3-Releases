@@ -155,13 +155,13 @@ jobs:
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 28
+          api-level: 30
           emulator-boot-timeout: 600
           disable-linux-hw-accel: true
           target: default
-          arch: x86
+          arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 4096 -cores 4 -camera-back none
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -memory 2048 -cores 2 -camera-back none
           disable-animations: true
           script: |
             bash scripts/android_emulator_conversion_test.sh
