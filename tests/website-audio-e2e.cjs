@@ -165,7 +165,11 @@ const fs = require('node:fs');
     });
     try {
       // No testWorkerFs override: the real 128 MiB threshold must select WORKERFS.
-      await largePage.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+      const largeUrl = new URL(baseUrl);
+      // Enable diagnostic console messages only; do not force the WORKERFS path.
+      // This lets the test observe the automatic threshold decision separately.
+      largeUrl.searchParams.set('debugFFmpeg', '1');
+      await largePage.goto(largeUrl.toString(), { waitUntil: 'domcontentloaded' });
       await largePage.locator('#file').setInputFiles(largeFixture);
       await largePage.locator('#convert').click();
       await largePage.waitForFunction(
