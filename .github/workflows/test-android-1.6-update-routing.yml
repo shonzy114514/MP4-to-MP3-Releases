@@ -115,7 +115,7 @@ jobs:
         run: |
           APK=project/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.shonzy.mp3converter' versionCode='9' versionName='1.5.1'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.shonzy.mp3converter' versionCode='10' versionName='1.6.0'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
       - name: Package patched Android source archive
         run: |
