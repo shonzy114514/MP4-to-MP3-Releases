@@ -12,6 +12,10 @@ on:
       - ".github/workflows/test-android-1.6-update-routing.yml"
   workflow_dispatch:
 
+concurrency:
+  group: android-1.6-emulator-regression
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
