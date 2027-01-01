@@ -10,6 +10,7 @@ on:
       - "audio-conversion.js"
       - "tests/website-update-routing.test.mjs"
       - "tests/website-audio-conversion.test.mjs"
+      - "tests/website-audio-e2e.cjs"
       - "docs/1.6-update-source-routing.md"
       - ".github/workflows/test-update-source-config.yml"
 
@@ -114,3 +115,22 @@ jobs:
           node --check --input-type=module < update-routing.js
           node tests/website-update-routing.test.mjs
           node tests/website-audio-conversion.test.mjs
+      - name: Run real browser audio conversion tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          npm install --prefix /tmp/website-e2e playwright
+          /tmp/website-e2e/node_modules/.bin/playwright install --with-deps chromium
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i color=c=navy:s=320x240:r=24 \
+            -f lavfi -i sine=frequency=880:sample_rate=44100 \
+            -t 5 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \
+            -movflags +faststart /tmp/website-fixture.mp4
+          python3 -m http.server 4173 --directory . >/tmp/website-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          sleep 2
+          NODE_PATH=/tmp/website-e2e/node_modules \
+          WEBSITE_FIXTURE=/tmp/website-fixture.mp4 \
+          WEBSITE_BASE_URL=http://127.0.0.1:4173/ \
+            node tests/website-audio-e2e.cjs
