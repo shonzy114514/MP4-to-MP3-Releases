@@ -38,6 +38,24 @@ jobs:
               raise SystemExit("allowedArtifactHosts must be a list of non-empty host names")
           print("Update source registry is valid; domestic endpoints remain optional.")
           PY
+      - name: Ensure production release metadata remains unchanged
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          sources = json.loads(Path("update-sources.json").read_text(encoding="utf-8"))
+          if sources["domestic"].get("androidManifestUrl") or sources["domestic"].get("windowsManifestUrl"):
+              raise SystemExit("Domestic endpoints must remain empty until explicitly provisioned.")
+
+          android = json.loads(Path("latest.json").read_text(encoding="utf-8"))
+          windows = json.loads(Path("windows-latest.json").read_text(encoding="utf-8"))
+          if (android.get("versionCode"), android.get("versionName")) != (9, "1.5.1"):
+              raise SystemExit("Android production metadata changed during routing-only work.")
+          if (windows.get("versionCode"), windows.get("versionName")) != (2, "1.5.1.2"):
+              raise SystemExit("Windows production metadata changed during routing-only work.")
+          print("Production release metadata unchanged; no domestic endpoint activated.")
+          PY
       - name: Verify website source fallback wiring
         run: |
           grep -q "getManifestSources" index.html
