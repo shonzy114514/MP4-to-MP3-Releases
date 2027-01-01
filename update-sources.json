@@ -1,0 +1,11 @@
+{
+  "domestic": {
+    "androidManifestUrl": "",
+    "windowsManifestUrl": ""
+  },
+  "allowedArtifactHosts": [],
+  "github": {
+    "androidManifestUrl": "https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json",
+    "windowsManifestUrl": "https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json"
+  }
+}
