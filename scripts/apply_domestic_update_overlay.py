@@ -357,15 +357,32 @@ main.write_text(source, encoding="utf-8")
 
 assets = root / "app/src/main/assets"
 assets.mkdir(parents=True, exist_ok=True)
+
+# Translate the shared web/release registry into the Android client's flat schema.
+# Keep this generated file in sync with update-sources.json; never invent a mirror.
+registry_path = Path(__file__).resolve().parent.parent / "update-sources.json"
+registry = json.loads(registry_path.read_text(encoding="utf-8")) if registry_path.is_file() else {}
+domestic = registry.get("domestic") if isinstance(registry.get("domestic"), dict) else {}
+github = registry.get("github") if isinstance(registry.get("github"), dict) else {}
+artifact_hosts = registry.get("allowedArtifactHosts", [])
+if not isinstance(artifact_hosts, list) or any(not isinstance(host, str) or not host.strip() for host in artifact_hosts):
+    raise SystemExit("update-sources.json: allowedArtifactHosts must contain non-empty host names")
+
 config = {
-    "domesticManifestUrl": "",
-    "githubManifestUrl": "https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json",
-    "allowedArtifactHosts": []
+    "domesticManifestUrl": domestic.get("androidManifestUrl", "") or "",
+    "githubManifestUrl": github.get("androidManifestUrl", "") or
+        "https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json",
+    "allowedArtifactHosts": artifact_hosts
 }
+for key in ("domesticManifestUrl", "githubManifestUrl"):
+    value = config[key]
+    if value and not value.startswith("https://"):
+        raise SystemExit(f"update-sources.json: {key} must use HTTPS")
 (assets / "update-sources.json").write_text(
     json.dumps(config, ensure_ascii=False, indent=2) + "\n",
     encoding="utf-8"
 )
 
 print("Applied Android 1.6 domestic-first update source overlay.")
-print("Domestic URL remains blank; only GitHub plus explicitly configured hosts are trusted.")
+print(f"Domestic manifest configured: {bool(config['domesticManifestUrl'])}")
+print("Only GitHub and explicitly configured HTTPS hosts are trusted.")
