@@ -11,7 +11,19 @@ root = ET.parse(path).getroot()
 all_nodes = list(root.iter("node"))
 parents = {child: parent for parent in root.iter() for child in parent}
 
-if selector == "edit":
+if selector.startswith("text:"):
+    target = selector[5:].strip().casefold()
+    nodes = [
+        n for n in all_nodes
+        if n.attrib.get("text", "").strip().casefold() == target
+        or n.attrib.get("content-desc", "").strip().casefold() == target
+    ]
+    if not nodes:
+        print(f"Exact UI text not found: {target}", file=sys.stderr)
+        for n in all_nodes:
+            if n.attrib.get("text") or n.attrib.get("content-desc"):
+                print(repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("class", ""), n.attrib.get("bounds", ""), file=sys.stderr)
+elif selector == "edit":
     nodes = [n for n in all_nodes if "edittext" in n.attrib.get("class", "").lower()]
     if not nodes:
         print("UI nodes:", file=sys.stderr)
