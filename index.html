@@ -218,11 +218,27 @@ button:focus-visible,.link:focus-visible,a:focus-visible,input:focus-visible,sel
 </main>
 <script type="module">
 import { fetchJsonFromSources, isHttpsUrl, isValidUpdateHost } from './update-routing.js';
-import { buildAudioConversionArgs, buildOutputFileName, getAudioOutputConfig } from './audio-conversion.js';
+import { buildAudioConversionArgs, buildOutputFileName, getAudioOutputConfig, planAudioExtraction, validateAudioOutputProbe } from './audio-conversion.js';
 const $=id=>document.getElementById(id);
 let selected=null,engine=null,outputUrl=null,busy=false,classWorkerURL=null;
 function status(s,error=false){$('status').textContent=s;$('status').className='status'+(error?' error':'')}
 function progress(n){$('progress').style.width=Math.max(0,Math.min(100,n))+'%'}
+async function probeMedia(path,label){
+ const probePath='/vae-probe-'+label+'-'+Date.now()+'.json';
+ try{
+  const code=await engine.ffprobe([
+   '-v','error',
+   '-show_entries','format=duration:stream=index,codec_type,codec_name,sample_rate,channels',
+   '-of','json',path,'-o',probePath
+  ]);
+  if(code!==0)throw new Error('音轨分析失败，ffprobe 退出代码：'+code);
+  const raw=await engine.readFile(probePath,'utf8');
+  const json=typeof raw==='string'?raw:new TextDecoder().decode(raw);
+  return JSON.parse(json);
+ }finally{
+  try{await engine.deleteFile(probePath)}catch{}
+ }
+}
 function reset(){if(busy)return;if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=null;selected=null;$('file').value='';$('filename').textContent='尚未选择文件';$('convert').disabled=true;$('download').style.display='none';progress(0);status('选择视频后即可开始。')}
 $('file').addEventListener('change',e=>{selected=e.target.files?.[0]||null;$('filename').textContent=selected?selected.name+' · '+(selected.size/1024/1024).toFixed(1)+' MB':'尚未选择文件';$('convert').disabled=!selected||busy;$('download').style.display='none';if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl=null;}progress(0);status(selected?'文件已就绪，可以开始转换。':'选择视频后即可开始。')});
 $('reset').addEventListener('click',reset);
@@ -278,13 +294,34 @@ $('convert').addEventListener('click',async()=>{
    }else{
     await engine.writeFile(input,new Uint8Array(await selected.arrayBuffer()));
    }
-   const args=buildAudioConversionArgs({
-    input,output,format,
-    startTime:$('clip-start').value,
-    endTime:$('clip-end').value
-   });
+   const startTime=$('clip-start').value;
+   const endTime=$('clip-end').value;
+   let plan=null;
+   let args;
+   if(typeof engine.ffprobe==='function'){
+    status('正在分析音轨并规划提取方式……');
+    const inputProbe=await probeMedia(input,'input');
+    const audioStream=(inputProbe.streams||[]).find(stream=>stream?.codec_type==='audio');
+    if(!audioStream)throw new Error('视频中没有可用音轨。');
+    plan=planAudioExtraction({
+     input,output,format,
+     inputAudioCodec:audioStream.codec_name,
+     inputDuration:Number(inputProbe.format?.duration),
+     startTime,endTime
+    });
+    args=plan.args;
+    console.info('[VAE] plan='+plan.mode+'; codec='+plan.inputAudioCodec);
+   }else{
+    // Temporary compatibility path for the currently deployed 0.12 wrapper.
+    args=buildAudioConversionArgs({input,output,format,startTime,endTime});
+   }
    const exitCode=await engine.exec(args);
    if(exitCode!==0)throw new Error('FFmpeg 转换失败，退出代码：'+exitCode);
+   if(plan){
+    const outputProbe=await probeMedia(output,'output');
+    const metadata=validateAudioOutputProbe(outputProbe,plan);
+    console.info('[VAE] output validated codec='+metadata.codec+' duration='+metadata.duration);
+   }
    const data=await engine.readFile(output);
    if(!(data instanceof Uint8Array)||data.byteLength<128)throw new Error('转换引擎未生成有效音频文件。');
    const blob=new Blob([data],{type:outputConfig.mimeType});
