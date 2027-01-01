@@ -13,7 +13,10 @@
     "web_ffmpeg_0_13_0_complete_corresponding_source_bundle": "pending",
     "web_custom_audio_only_build_and_codec_minimization": "pending",
     "lame_lgpl_static_link_relinkability": "pending_relink_objects_or_compliant_shared_link_strategy",
-    "android_lame_wrapper_source_and_license_provenance": "pending_exact_source_and_license_bundle"
+    "android_lame_wrapper_source_and_license_provenance": "pending_exact_source_and_license_bundle",
+    "web_device_aware_workerfs_threshold_unit_and_browser_regression": "approved",
+    "windows_vae_engine_probe_plan_execute_validate_recover_end_to_end": "approved",
+    "android_vae_engine_adapter": "pending"
   },
   "note": "Do not publish 1.7.0 until the WebAssembly GPL-enabled 0.12.6 core has a verified exact corresponding-source bundle and complete external-library notices, or is replaced by an audited LGPL-only audio build; the Windows custom FFmpeg candidate and its corresponding sources must pass; static LAME LGPL relinkability must be demonstrated with suitable relink materials or a compliant shared-link strategy; Android LAME wrapper source/license provenance must be complete; and the VAE Engine, platform adapters, format/patent review, signed production update regressions and final artifacts are approved with evidence."
 }
