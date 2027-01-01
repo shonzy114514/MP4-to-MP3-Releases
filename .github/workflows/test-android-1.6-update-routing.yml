@@ -82,6 +82,26 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.shonzy.mp3converter' versionCode='9' versionName='1.5.1'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+      - name: Install and launch the debug APK in an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            APK=project/app/build/outputs/apk/debug/app-debug.apk
+            adb install "$APK"
+            adb shell monkey -p com.shonzy.mp3converter 1
+            sleep 8
+            if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then
+              adb logcat -d -s AndroidRuntime:E
+              exit 1
+            fi
+            adb shell am force-stop com.shonzy.mp3converter
+            adb uninstall com.shonzy.mp3converter
+            echo 'PASS: debug APK installed, launched, and exited without a fatal runtime exception.'
       - uses: actions/upload-artifact@v4
         with:
           name: Android-1.6-update-routing-debug-verification
