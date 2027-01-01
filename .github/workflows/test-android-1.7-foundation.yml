@@ -1,7 +1,7 @@
 name: Verify Android 1.7 update dialog and conversion
 on:
   push:
-    branches: [feature/1.7-foundation]
+    branches: [feature/1.7-foundation, main]
     paths:
       - "scripts/apply_android_17_update_dialog.py"
       - "scripts/android_emulator_update_dialog_test.sh"
@@ -46,9 +46,10 @@ jobs:
           grep -q '立即更新' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
           config = {
-              "domesticManifestUrl": "https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/feature/1.7-foundation/tests/fixtures/android-update-dialog-manifest-v13.json",
+              "domesticManifestUrl": f"https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/{os.environ['GITHUB_REF_NAME']}/tests/fixtures/android-update-dialog-manifest-v13.json",
               "githubManifestUrl": "",
               "allowedArtifactHosts": []
           }
@@ -125,7 +126,7 @@ jobs:
             import json
             from pathlib import Path
             config = {
-                "domesticManifestUrl": "https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/feature/1.7-foundation/tests/fixtures/android-update-dialog-manifest-v14.json",
+                "domesticManifestUrl": f"https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/{os.environ['GITHUB_REF_NAME']}/tests/fixtures/android-update-dialog-manifest-v14.json",
                 "githubManifestUrl": "",
                 "allowedArtifactHosts": []
             }

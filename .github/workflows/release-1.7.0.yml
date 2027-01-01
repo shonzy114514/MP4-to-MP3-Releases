@@ -1,0 +1,215 @@
+name: Build and publish Android 1.7.0
+
+on:
+  workflow_run:
+    workflows: ["Verify Android 1.7 update dialog and conversion"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: android-1.7.0-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the exact tested source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Download and extract the published Android 1.6.1 source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p source project
+          gh release download v1.6.1 --repo shonzy114514/MP4-to-MP3-Releases --pattern "Video-Audio-Extractor-1.6.1-source.zip" --dir source
+          unzip -t source/Video-Audio-Extractor-1.6.1-source.zip
+          unzip -q source/Video-Audio-Extractor-1.6.1-source.zip -d project
+
+      - name: Apply and validate Android 1.7.0 overlay
+        run: |
+          python3 scripts/apply_android_17_update_dialog.py project
+          grep -q 'versionCode = 12' project/app/build.gradle.kts
+          grep -q 'versionName = "1.7.0"' project/app/build.gradle.kts
+          grep -q 'showBrandedUpdateDialog' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'ignoredVersionCode' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q '不再提醒此版本' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q '稍后提醒' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q '立即更新' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          test -s project/app/src/main/assets/update-sources.json
+          python3 -m json.tool project/app/src/main/assets/update-sources.json >/dev/null
+          cp LICENSE project/LICENSE
+          cp THIRD_PARTY_NOTICES.md project/THIRD_PARTY_NOTICES.md
+          cp -R THIRD_PARTY_LICENSES project/THIRD_PARTY_LICENSES
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Prepare the established Android signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Missing ANDROID_KEYSTORE_BASE64" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "::error::Missing ANDROID_KEYSTORE_PASSWORD" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "::error::Missing ANDROID_KEY_ALIAS" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "::error::Missing ANDROID_KEY_PASSWORD" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > project/release.keystore
+          test -s project/release.keystore
+          {
+            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/project/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed production APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify package, version and continuity of signing certificate
+        run: |
+          APK=project/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          CERT="$( "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/{print tolower($2); exit}' | tr -d ':')"
+          EXPECTED="7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932"
+          test "$CERT" = "$EXPECTED" || (echo "::error::Signing certificate mismatch: $CERT" && exit 1)
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.shonzy.mp3converter' versionCode='12' versionName='1.7.0'"
+          mkdir -p release-assets delta-input
+          cp "$APK" release-assets/Video-Audio-Extractor-1.7.0.apk
+          sha256sum release-assets/Video-Audio-Extractor-1.7.0.apk
+
+      - name: Generate and verify incremental update from 1.6.1
+        run: |
+          curl --fail --location --retry 3 https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.1/Video-Audio-Extractor-1.6.1.apk -o delta-input/Video-Audio-Extractor-1.6.1.apk
+          curl --fail --location --retry 3 https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0-cli-linux-x86_64.jar -o delta-input/smartappupdates-2.0.0-cli.jar
+          echo "5d03c99b25eb62ff5c350f8a67ca2960dc8793967f80611b6fa7a5e8f9d446b0  delta-input/smartappupdates-2.0.0-cli.jar" | sha256sum --check
+          java -jar delta-input/smartappupdates-2.0.0-cli.jar diff delta-input/Video-Audio-Extractor-1.6.1.apk release-assets/Video-Audio-Extractor-1.7.0.apk release-assets/v1.6.1-to-v1.7.0.patch
+          java -jar delta-input/smartappupdates-2.0.0-cli.jar patch delta-input/Video-Audio-Extractor-1.6.1.apk delta-input/rebuilt-1.7.0.apk release-assets/v1.6.1-to-v1.7.0.patch
+          cmp release-assets/Video-Audio-Extractor-1.7.0.apk delta-input/rebuilt-1.7.0.apk
+          sha256sum release-assets/v1.6.1-to-v1.7.0.patch
+
+      - name: Package reproducible source and notices
+        run: |
+          cp LICENSE release-assets/LICENSE
+          cp THIRD_PARTY_NOTICES.md release-assets/THIRD_PARTY_NOTICES.md
+          cp -R THIRD_PARTY_LICENSES release-assets/THIRD_PARTY_LICENSES
+          (
+            cd project
+            zip -qr ../release-assets/Video-Audio-Extractor-1.7.0-source.zip . -x 'app/build/*' '*/build/*' '.gradle/*' '*/.gradle/*' '.kotlin/*' '*/.kotlin/*' 'release.keystore'
+          )
+          (
+            cd release-assets
+            zip -qr THIRD_PARTY_LICENSES.zip THIRD_PARTY_LICENSES
+          )
+          unzip -t release-assets/Video-Audio-Extractor-1.7.0-source.zip
+          unzip -t release-assets/THIRD_PARTY_LICENSES.zip
+          sha256sum release-assets/Video-Audio-Extractor-1.7.0-source.zip release-assets/THIRD_PARTY_LICENSES.zip
+
+      - name: Generate and validate Android 1.7.0 update metadata
+        run: |
+          cat > release-assets/latest-template.json <<'JSON'
+          {
+            "versionCode": 12,
+            "versionName": "1.7.0",
+            "releaseName": "视频音频提取器 1.7.0",
+            "changelog": [
+              "更新弹窗采用产品自有界面，提供立即更新、稍后提醒和按版本关闭提醒。",
+              "按版本号保存提醒抑制设置；更高版本仍会重新提示。",
+              "更新界面补充 VPN、代理与网络线路提示。",
+              "保留可信更新源、SHA-256 校验、差分更新与完整 APK 回退。"
+            ],
+            "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.7.0"
+          }
+          JSON
+          python3 scripts/create_update_metadata.py \
+            --template release-assets/latest-template.json \
+            --target-apk release-assets/Video-Audio-Extractor-1.7.0.apk \
+            --apk-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.7.0/Video-Audio-Extractor-1.7.0.apk \
+            --patch release-assets/v1.6.1-to-v1.7.0.patch \
+            --patch-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.7.0/v1.6.1-to-v1.7.0.patch \
+            --old-apk delta-input/Video-Audio-Extractor-1.6.1.apk \
+            --from-version-code 11 \
+            --output release-assets/latest.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          d=json.loads(Path("release-assets/latest.json").read_text())
+          h=lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          assert d["versionCode"] == 12 and d["versionName"] == "1.7.0"
+          assert d["apkSha256"] == h("release-assets/Video-Audio-Extractor-1.7.0.apk")
+          p=d["patches"][0]
+          assert p["fromVersionCode"] == 11 and p["toVersionCode"] == 12
+          assert p["patchSha256"] == h("release-assets/v1.6.1-to-v1.7.0.patch")
+          assert p["oldApkSha256"] == h("delta-input/Video-Audio-Extractor-1.6.1.apk")
+          assert p["targetApkSha256"] == d["apkSha256"]
+          print("APK, delta patch, source and update metadata validated.")
+          PY
+          rm release-assets/latest-template.json
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f project/release.keystore
+
+      - name: Upload validated release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-1.7.0-signed-release-candidate
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Android 1.7.0 GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.7.0
+          name: 视频音频提取器 1.7.0
+          generate_release_notes: true
+          files: |
+            release-assets/Video-Audio-Extractor-1.7.0.apk
+            release-assets/v1.6.1-to-v1.7.0.patch
+            release-assets/latest.json
+            release-assets/Video-Audio-Extractor-1.7.0-source.zip
+            release-assets/THIRD_PARTY_LICENSES.zip
+            release-assets/LICENSE
+            release-assets/THIRD_PARTY_NOTICES.md
+
+      - name: Publish update manifest to repository root
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout main
+          cp release-assets/latest.json latest.json
+          git add latest.json
+          if git diff --cached --quiet; then
+            echo "latest.json is already current."
+          else
+            git commit -m "Publish Android 1.7.0 update metadata"
+            git push origin HEAD:main
+          fi
