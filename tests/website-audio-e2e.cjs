@@ -13,9 +13,14 @@ const fs = require('node:fs');
   const requireVaeProbe = process.env.REQUIRE_VAE_PROBE === '1';
   const vaeModes = [];
   let vaeOutputValidated = 0;
+  const ffmpegLogs = [];
   page.on('pageerror', error => console.error('PAGE ERROR:', error.message));
   page.on('console', message => {
     const text = message.text();
+    if (text.startsWith('[FFmpeg]')) {
+      ffmpegLogs.push(text);
+      console.log(text);
+    }
     if (message.type() === 'error') console.error('BROWSER ERROR:', text);
     const match = text.match(/\[VAE\] plan=(stream-copy|transcode)/);
     if (match) vaeModes.push(match[1]);
@@ -37,7 +42,11 @@ const fs = require('node:fs');
     for (const format of ['mp3', 'wav', 'flac']) {
       await page.locator('#output-format').selectOption(format);
       await page.locator('#convert').click();
-      await page.waitForFunction(() => document.querySelector('#status')?.textContent?.startsWith('转换完成！'), null, { timeout: 120000 });
+      try {
+        await page.waitForFunction(() => document.querySelector('#status')?.textContent?.startsWith('转换完成！'), null, { timeout: 120000 });
+      } catch (error) {
+        throw new Error('Browser conversion did not complete. Recent FFmpeg log:\n' + ffmpegLogs.slice(-40).join('\n') + '\n' + (error?.message || String(error)));
+      }
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.locator('#download').click()
