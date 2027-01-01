@@ -234,10 +234,11 @@ helper = '''    private fun loadUpdateSourceConfig(): JSONObject {
                         instanceFollowRedirects = true
                         setRequestProperty("Cache-Control", "no-cache")
                     }
-                    require(isTrustedUpdateUrl(connection.url.toString(), config)) { "更新清单重定向到了未授权主机" }
-                    require(connection.responseCode == HttpURLConnection.HTTP_OK) {
-                        "更新清单服务器返回 HTTP " + connection.responseCode
+                    val responseCode = connection.responseCode
+                    require(responseCode == HttpURLConnection.HTTP_OK) {
+                        "更新清单服务器返回 HTTP " + responseCode
                     }
+                    require(isTrustedUpdateUrl(connection.url.toString(), config)) { "更新清单重定向到了未授权主机" }
                     val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                     val candidate = JSONObject(body)
                     require(candidate.optLong("versionCode", -1L) >= 0L) { "更新清单缺少有效 versionCode" }
