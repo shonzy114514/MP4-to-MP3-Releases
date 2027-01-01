@@ -3,12 +3,24 @@ import {
   buildAudioConversionArgs,
   buildOutputFileName,
   getAudioOutputConfig,
+  getWorkerFsThresholdBytes,
   parseClipTime,
   planAudioExtraction,
-  validateAudioOutputProbe
+  validateAudioOutputProbe,
+  shouldUseWorkerFs
 } from '../audio-conversion.js';
 
 assert.equal(parseClipTime('00:00:00'), 0);
+
+const MiB = 1024 * 1024;
+assert.equal(getWorkerFsThresholdBytes({ deviceMemoryGiB: 4, hardwareConcurrency: 8 }), 128 * MiB);
+assert.equal(getWorkerFsThresholdBytes({ deviceMemoryGiB: 2, hardwareConcurrency: 4 }), 64 * MiB);
+assert.equal(getWorkerFsThresholdBytes({ deviceMemoryGiB: 1, hardwareConcurrency: 2 }), 32 * MiB);
+assert.equal(getWorkerFsThresholdBytes({ hardwareConcurrency: 8 }), 128 * MiB);
+assert.equal(shouldUseWorkerFs(64 * MiB, { deviceMemoryGiB: 2, hardwareConcurrency: 4 }), true);
+assert.equal(shouldUseWorkerFs(64 * MiB - 1, { deviceMemoryGiB: 2, hardwareConcurrency: 4 }), false);
+assert.equal(shouldUseWorkerFs(1, { force: true }), true);
+
 assert.equal(parseClipTime('01:02:03'), 3723);
 assert.equal(parseClipTime(''), null);
 
