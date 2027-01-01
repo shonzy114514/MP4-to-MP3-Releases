@@ -75,9 +75,56 @@ const fs = require('node:fs');
     await page.waitForFunction(() => document.querySelector('#status')?.textContent?.startsWith('转换失败：'));
     const downloadVisible = await page.locator('#download').evaluate(element => getComputedStyle(element).display !== 'none');
     if (downloadVisible) throw new Error('Invalid reversed clip range unexpectedly exposed a download.');
-    if (!workerFsMounted) throw new Error('The browser conversion did not exercise the WORKERFS input path.');
-    console.log('PASS: large-file input mount (WORKERFS) was exercised in the browser test.');
+    if (!workerFsMounted) throw new Error('The forced WORKERFS test path was not exercised.');
+    console.log('PASS: the forced WORKERFS mount path works with the small multi-track fixture.');
     console.log('PASS: browser rejects a reversed clip range without exposing an output download.');
+
+    const largeFixture = process.env.WEBSITE_LARGE_FIXTURE;
+    if (!largeFixture || !fs.existsSync(largeFixture)) {
+      throw new Error('Missing real large-file fixture: set WEBSITE_LARGE_FIXTURE.');
+    }
+    const largeSize = fs.statSync(largeFixture).size;
+    if (largeSize < 128 * 1024 * 1024) {
+      throw new Error('Large-file fixture is below the automatic WORKERFS threshold: ' + largeSize);
+    }
+
+    const largePage = await browser.newPage({ acceptDownloads: true });
+    let largeWorkerFsMounted = false;
+    largePage.setDefaultTimeout(120000);
+    largePage.on('console', message => {
+      if (message.text().includes('WORKERFS input mounted')) largeWorkerFsMounted = true;
+      if (message.type() === 'error') console.error('LARGE FILE BROWSER ERROR:', message.text());
+    });
+    try {
+      // No testWorkerFs override: the real 128 MiB threshold must select WORKERFS.
+      await largePage.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+      await largePage.locator('#file').setInputFiles(largeFixture);
+      await largePage.locator('#convert').click();
+      await largePage.waitForFunction(
+        () => document.querySelector('#status')?.textContent?.startsWith('转换完成！'),
+        null,
+        { timeout: 120000 }
+      );
+      const [largeDownload] = await Promise.all([
+        largePage.waitForEvent('download'),
+        largePage.locator('#download').click()
+      ]);
+      const largeOutput = '/tmp/website-large-e2e.mp3';
+      await largeDownload.saveAs(largeOutput);
+      const largeDuration = Number(execFileSync('ffprobe', [
+        '-v', 'error', '-show_entries', 'format=duration',
+        '-of', 'default=noprint_wrappers=1:nokey=1', largeOutput
+      ], { encoding: 'utf8' }).trim());
+      if (!Number.isFinite(largeDuration) || largeDuration < 4.5 || largeDuration > 5.5) {
+        throw new Error('Large-file output duration outside expected ~5 seconds: ' + largeDuration);
+      }
+      if (!largeWorkerFsMounted) {
+        throw new Error('A real input larger than 128 MiB did not automatically use WORKERFS.');
+      }
+      console.log('PASS: ' + largeSize + '-byte MP4 automatically used WORKERFS and produced a valid ' + largeDuration.toFixed(2) + 's MP3.');
+    } finally {
+      await largePage.close();
+    }
   } finally {
     await browser.close();
   }
