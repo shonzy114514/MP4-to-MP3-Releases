@@ -65,6 +65,8 @@ jobs:
           grep -q "isTrustedUpdateUrl" index.html
           grep -q "AbortController" index.html
           grep -q "allowedArtifactHosts" index.html
+          grep -q "release-assets.githubusercontent.com" index.html
+          grep -q "objects.githubusercontent.com" index.html
           grep -q "update-sources.json" index.html
           grep -q "trustedArtifactCandidates" index.html
           grep -q "setPrimaryAndBackup" index.html
