@@ -154,10 +154,10 @@ new_pcm = """                            val usableSamples = pcm.size - (pcm.siz
                             val frameCount = usableSamples / pcmChannels
                             val chunkStartUs = info.presentationTimeUs.coerceAtLeast(0L)
                             val firstFrame = if (chunkStartUs < clipSelection.startUs) {
-                                ceil((clipSelection.startUs - chunkStartUs).toDouble() * pcmSampleRate / 1_000_000d).toInt().coerceIn(0, frameCount)
+                                ceil((clipSelection.startUs - chunkStartUs).toDouble() * pcmSampleRate / 1_000_000.0).toInt().coerceIn(0, frameCount)
                             } else 0
                             val lastFrame = if (clipEndUs != null) {
-                                ceil((clipEndUs - chunkStartUs).toDouble() * pcmSampleRate / 1_000_000d).toInt().coerceIn(0, frameCount)
+                                ceil((clipEndUs - chunkStartUs).toDouble() * pcmSampleRate / 1_000_000.0).toInt().coerceIn(0, frameCount)
                             } else frameCount
                             if (lastFrame > firstFrame) {
                                 val fromSample = firstFrame * pcmChannels
