@@ -1,0 +1,52 @@
+const { chromium } = require('playwright');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+
+(async () => {
+  const fixture = process.env.WEBSITE_FIXTURE || '/tmp/website-fixture.mp4';
+  const baseUrl = process.env.WEBSITE_BASE_URL || 'http://127.0.0.1:4173/';
+  if (!fs.existsSync(fixture)) throw new Error('Missing generated media fixture: ' + fixture);
+
+  const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const page = await browser.newPage({ acceptDownloads: true });
+  page.setDefaultTimeout(120000);
+  page.on('pageerror', error => console.error('PAGE ERROR:', error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') console.error('BROWSER ERROR:', message.text());
+  });
+
+  try {
+    await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+    await page.locator('#file').setInputFiles(fixture);
+    await page.locator('#clip-start').fill('00:00:01');
+    await page.locator('#clip-end').fill('00:00:03');
+
+    for (const format of ['mp3', 'wav', 'flac']) {
+      await page.locator('#output-format').selectOption(format);
+      await page.locator('#convert').click();
+      await page.waitForFunction(() => document.querySelector('#status')?.textContent?.startsWith('转换完成！'), null, { timeout: 120000 });
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.locator('#download').click()
+      ]);
+      const output = '/tmp/website-e2e.' + format;
+      await download.saveAs(output);
+      const duration = Number(execFileSync('ffprobe', [
+        '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', output
+      ], { encoding: 'utf8' }).trim());
+      if (!Number.isFinite(duration) || duration < 1.7 || duration > 2.4) {
+        throw new Error(format + ' clip duration outside expected ~2 seconds: ' + duration);
+      }
+      console.log('PASS: browser ' + format.toUpperCase() + ' conversion produced a ' + duration.toFixed(2) + 's clipped audio file.');
+      await page.locator('#reset').click();
+      await page.locator('#file').setInputFiles(fixture);
+      await page.locator('#clip-start').fill('00:00:01');
+      await page.locator('#clip-end').fill('00:00:03');
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
