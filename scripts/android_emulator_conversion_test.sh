@@ -3,7 +3,7 @@ set -euo pipefail
 
 APK="project/app/build/outputs/apk/debug/app-debug.apk"
 FIXTURE="android-clip-fixture.mp4"
-REMOTE_DIR="/sdcard/Download"
+REMOTE_DIR="/sdcard/Movies"
 REMOTE_FIXTURE="$REMOTE_DIR/android-clip-fixture.mp4"
 
 dump_ui() {
@@ -47,7 +47,7 @@ longpress_target() {
 adb install "$APK"
 adb push "$FIXTURE" "$REMOTE_FIXTURE"
 adb shell ls -l "$REMOTE_FIXTURE"
-# Avoid kicking off a full media-library scan on the API 28 emulator; the Storage Access Framework can browse Downloads directly.
+# Avoid kicking off a full media-library scan on the API 28 emulator; the Storage Access Framework can browse Movies directly.
 adb shell monkey -p com.shonzy.mp3converter 1
 sleep 5
 if ! adb shell pidof com.shonzy.mp3converter >/dev/null; then
@@ -92,7 +92,7 @@ dump_ui /sdcard/picker-ui.xml /tmp/picker-ui.xml
 if grep -q 'android-clip-fixture.mp4' /tmp/picker-ui.xml; then
   tap_target /tmp/picker-ui.xml fixture 0
 else
-  # On Android 15 the SAF picker opens in Recent and hides Downloads behind Show roots.
+  # On Android 15 the SAF picker opens in Recent and hides Movies behind Show roots.
   if grep -qi "Show roots\|content-desc=\"Show roots\"" /tmp/picker-ui.xml; then
     tap_target /tmp/picker-ui.xml roots 0
     sleep 2
@@ -100,12 +100,12 @@ else
   else
     cp /tmp/picker-ui.xml /tmp/picker-roots-ui.xml
   fi
-  tap_target /tmp/picker-roots-ui.xml downloads 0
+  tap_target /tmp/picker-roots-ui.xml movies 0
   sleep 3
-  dump_ui /sdcard/picker-downloads-ui.xml /tmp/picker-downloads-ui.xml
+  dump_ui /sdcard/picker-movies-ui.xml /tmp/picker-movies-ui.xml
   echo "Picker hierarchy before fixture selection:"
-  cat /tmp/picker-downloads-ui.xml
-  tap_target /tmp/picker-downloads-ui.xml fixture 0
+  cat /tmp/picker-movies-ui.xml
+  tap_target /tmp/picker-movies-ui.xml fixture 0
 fi
 
 sleep 2
