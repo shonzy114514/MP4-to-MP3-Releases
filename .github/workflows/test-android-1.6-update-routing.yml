@@ -5,6 +5,7 @@ on:
     branches: [feature/1.6-domestic-update-routing]
     paths:
       - "scripts/apply_domestic_update_overlay.py"
+      - "update-sources.json"
       - ".github/workflows/test-android-1.6-update-routing.yml"
   workflow_dispatch:
 
@@ -109,11 +110,20 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.shonzy.mp3converter' versionCode='9' versionName='1.5.1'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Android-1.6-update-routing-debug-verification
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            project/app/build/outputs/apk/debug/app-debug.apk
+            Video-Audio-Extractor-1.6-update-routing-source.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+      - name: Package patched Android source archive
+        run: |
+          cd project
+          zip -qr ../Video-Audio-Extractor-1.6-update-routing-source.zip . -x 'app/build/*' '*/build/*' '.gradle/*' '*/.gradle/*' 'release.keystore'
+          unzip -t ../Video-Audio-Extractor-1.6-update-routing-source.zip
+
       - name: Install and launch the debug APK in an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
