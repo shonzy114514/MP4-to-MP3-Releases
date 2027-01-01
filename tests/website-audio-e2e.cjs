@@ -37,7 +37,26 @@ const fs = require('node:fs');
       if (!Number.isFinite(duration) || duration < 1.7 || duration > 2.4) {
         throw new Error(format + ' clip duration outside expected ~2 seconds: ' + duration);
       }
-      console.log('PASS: browser ' + format.toUpperCase() + ' conversion produced a ' + duration.toFixed(2) + 's clipped audio file.');
+      const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', output, '-f', 'f32le', '-ac', '1', '-ar', '8000', 'pipe:1'], { maxBuffer: 4 * 1024 * 1024 });
+      const sampleCount = Math.floor(pcm.length / 4);
+      const tonePower = frequency => {
+        const k = Math.round(sampleCount * frequency / 8000);
+        const omega = 2 * Math.PI * k / sampleCount;
+        const coefficient = 2 * Math.cos(omega);
+        let previous = 0, previous2 = 0;
+        for (let i = 0; i < sampleCount; i++) {
+          const current = pcm.readFloatLE(i * 4) + coefficient * previous - previous2;
+          previous2 = previous;
+          previous = current;
+        }
+        return previous2 * previous2 + previous * previous - coefficient * previous * previous2;
+      };
+      const firstTrackPower = tonePower(440);
+      const secondTrackPower = tonePower(880);
+      if (firstTrackPower < secondTrackPower * 5) {
+        throw new Error(format + ' output did not preserve the first 440 Hz audio stream (440 Hz power=' + firstTrackPower + ', 880 Hz power=' + secondTrackPower + ').');
+      }
+      console.log('PASS: browser ' + format.toUpperCase() + ' conversion produced a ' + duration.toFixed(2) + 's clip and selected the first 440 Hz audio stream.');
       await page.locator('#reset').click();
       await page.locator('#file').setInputFiles(fixture);
       await page.locator('#clip-start').fill('00:00:01');
