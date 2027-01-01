@@ -2,7 +2,7 @@ name: Validate 1.6 update source configuration
 
 on:
   push:
-    branches: [feature/1.6-domestic-update-routing]
+    branches: [feature/1.6-domestic-update-routing, feature/1.6-web-release]
     paths:
       - "update-sources.json"
       - "index.html"
