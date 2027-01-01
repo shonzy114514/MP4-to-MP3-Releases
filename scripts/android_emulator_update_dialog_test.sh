@@ -24,6 +24,17 @@ tap_text() {
   coords="$(python3 scripts/android_emulator_ui_tap.py "$LOCAL_UI" "text:$label" 0)"
   adb shell input tap $coords
 }
+tap_update_button() {
+  if grep -Fq '检查应用更新' "$LOCAL_UI"; then
+    tap_update_button
+  elif grep -Fq 'Check for updates' "$LOCAL_UI"; then
+    tap_text 'Check for updates'
+  else
+    echo "Update button was not found in the open drawer." >&2
+    cat "$LOCAL_UI"
+    return 1
+  fi
+}
 wait_for_text() {
   local label="$1"
   local attempts="${2:-35}"
@@ -43,7 +54,7 @@ adb install -r "$APK"
 adb shell monkey -p com.shonzy.mp3converter 1 >/dev/null
 sleep 5
 dump_ui
-if ! grep -Fq '检查应用更新' "$LOCAL_UI"; then
+if ! grep -Eq '检查应用更新|Check for updates' "$LOCAL_UI"; then
   tap_text '打开侧栏'
   sleep 2
   dump_ui

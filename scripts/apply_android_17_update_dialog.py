@@ -28,6 +28,9 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
 if "private fun roundedSurface(" not in source or "private fun dp(" not in source:
     raise SystemExit("Expected branded UI helpers roundedSurface() and dp() in Android 1.6.1 source.")
 
+source = replace_once(source, 'text = "版本 1.6.0 · 可手动检查更新"', 'text = "版本 1.7.0 · 可手动检查更新"', "update Android update status version label")
+source = replace_once(source, 'text = "版本 1.6.0 · 本地转换与智能更新"', 'text = "版本 1.7.0 · 本地转换与智能更新"', "update Android footer version label")
+
 old_prompt = '''                        updateStatus.text = "发现新版本：$remoteName"
                         AlertDialog.Builder(this).setTitle(title).setMessage(latestChangelog)
                             .setNegativeButton("稍后", null)
