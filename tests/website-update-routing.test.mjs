@@ -6,8 +6,7 @@ const github = 'https://raw.githubusercontent.com/example/project/main/latest.js
 const trusted = value => {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' &&
-      (url.port === '' || url.port === '443') &&
+    return isHttpsUrl(value) &&
       (url.hostname === 'mirror.example' || url.hostname === 'raw.githubusercontent.com');
   } catch {
     return false;
