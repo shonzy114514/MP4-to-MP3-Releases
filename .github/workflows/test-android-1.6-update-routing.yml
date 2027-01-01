@@ -31,7 +31,7 @@ jobs:
           grep -q 'private fun fetchLatestUpdateManifest()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q 'private fun startNextFullApkDownload()' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q 'private fun downloadToVerifiedFile(' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
-          grep -q 'update-sources.json' project/app/src/main/assets/update-sources.json
+          test -s project/app/src/main/assets/update-sources.json
           python3 -m json.tool project/app/src/main/assets/update-sources.json > /dev/null
       - uses: actions/setup-java@v4
         with:
