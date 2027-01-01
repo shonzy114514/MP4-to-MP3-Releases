@@ -149,8 +149,8 @@ else
   cat /tmp/picker-movies-ui.xml
 fi
 
-# In the Android 15 grid picker, the thumbnail's separate preview icon opens
-# Google Photos. Long-press the exact filename label to select the file row.
+# In the Android 15 grid picker, long-press the selectable file card rather
+# than its separate preview icon, which opens Google Photos.
 longpress_target /tmp/picker-movies-ui.xml fixture 0
 sleep 2
 dump_ui /sdcard/picker-selected-ui.xml /tmp/picker-selected-ui.xml
@@ -193,7 +193,7 @@ else
 fi
 test -s /tmp/android-clip-output.mp3
 bytes="$(wc -c < /tmp/android-clip-output.mp3 | tr -d ' ')"
-echo "Encoder output retrieved: $OUTPUT_REL ($bytes bytes)"
+echo "Encoder output retrieved: $REMOTE_OUTPUT ($bytes bytes)"
 python3 -c "import subprocess; d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/android-clip-output.mp3']).decode()); assert 1.5 <= d <= 2.8, f'Expected ~2s Android clip, got {d:.3f}s'; print(f'PASS: Android MediaExtractor/MediaCodec/LAME produced a {d:.2f}s MP3 clip from a real MP4 fixture.')"
 if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then
   adb logcat -d -s AndroidRuntime:E
