@@ -1,7 +1,11 @@
 {
   "installerUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.6.0.0/Video-Audio-Extractor-Windows-x64-setup.exe",
   "versionName": "1.6.0.0",
-  "changelog": [],
+  "changelog": [
+    "修复拖放导入视频和音频文件。",
+    "优化批量添加与重复文件处理。",
+    "支持从 Windows 1.5.1.2 版本进行差分更新。"
+  ],
   "installerSha256": "4cd7c4a6f7636a318c869dc55d3385916360a68e8456030a9eba02449b035e64",
   "portableSha256": "436c528a7ac982dc9bda28b0a63f952cfbf06b911f5d61784638f508607e2efb",
   "deltaFromVersionCode": 2,
