@@ -36,9 +36,10 @@ tap_target() {
 
 adb install "$APK"
 adb push "$FIXTURE" "$REMOTE_FIXTURE"
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$REMOTE_FIXTURE" >/dev/null
+adb shell ls -l "$REMOTE_FIXTURE"
+# Avoid kicking off a full media-library scan on the API 28 emulator; the Storage Access Framework can browse Downloads directly.
 adb shell monkey -p com.shonzy.mp3converter 1
-sleep 8
+sleep 5
 if ! adb shell pidof com.shonzy.mp3converter >/dev/null; then
   adb logcat -d -s AndroidRuntime:E
   echo "Android app process did not remain alive after launch." >&2
