@@ -29,6 +29,7 @@ function response(url, value, options = {}) {
   assert.equal(isHttpsUrl('https://mirror.example:443/latest.json'), true);
   assert.equal(isHttpsUrl('https://mirror.example:8443/latest.json'), false);
   assert.equal(isHttpsUrl('http://mirror.example/latest.json'), false);
+  assert.equal(isHttpsUrl('https://user:pass@mirror.example/latest.json'), false);
   assert.equal(isValidUpdateHost('cdn.example.net'), true);
   assert.equal(isValidUpdateHost('cdn.example.net:8443'), false);
   assert.equal(isValidUpdateHost('cdn.example.net/path'), false);
