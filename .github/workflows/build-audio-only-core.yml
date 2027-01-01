@@ -38,7 +38,7 @@ jobs:
           UPSTREAM="$RUNNER_TEMP/ffmpeg-wasm"
           git clone --filter=blob:none https://github.com/ffmpegwasm/ffmpeg.wasm.git "$UPSTREAM"
           git -C "$UPSTREAM" checkout --detach 446408e
-          test "$(git -C "$UPSTREAM" rev-parse HEAD)" = "446408e"
+          test "$(git -C "$UPSTREAM" rev-parse HEAD)" = "$(git -C "$UPSTREAM" rev-parse 446408e)"
           cp Dockerfile.audio-only "$UPSTREAM/Dockerfile.audio-only"
           echo "UPSTREAM=$UPSTREAM" >> "$GITHUB_ENV"
 
@@ -97,6 +97,7 @@ jobs:
           NODE
           test -s "$RUNNER_TEMP/wrapper/dist/esm/index.js"
           test -s "$RUNNER_TEMP/wrapper/dist/esm/worker.js"
+          echo "WRAPPER_TGZ_PATH=$RUNNER_TEMP/$WRAPPER_TGZ" >> "$GITHUB_ENV"
           cp -a "$RUNNER_TEMP/wrapper/dist/esm/." "$RUNNER_TEMP/site/vendor/ffmpeg/"
           cp "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.js" "$RUNNER_TEMP/site/vendor/ffmpeg/"
           cp "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.wasm" "$RUNNER_TEMP/site/vendor/ffmpeg/"
@@ -166,7 +167,7 @@ jobs:
           git -C "$RUNNER_TEMP/lame-source" archive --format=tar.gz --prefix=lame-2badea1/ HEAD > "$SOURCE/lame-2badea1.tar.gz"
           cp Dockerfile.audio-only "$SOURCE/"
           cp "$RUNNER_TEMP/audio-core/build-audit/"* "$SOURCE/"
-          cp "$RUNNER_TEMP/wrapper"/*.tgz "$SOURCE/" 2>/dev/null || true
+          cp "$WRAPPER_TGZ_PATH" "$SOURCE/"
           cat > "$SOURCE/BUILD-INFO.txt" <<'INFO'
           Video Audio Extractor 1.7 audio-only FFmpeg WASM candidate
           ffmpeg.wasm build glue: 446408e
