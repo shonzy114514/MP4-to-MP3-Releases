@@ -45,6 +45,7 @@ jobs:
           grep -q '不再提醒此版本' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q '稍后提醒' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           grep -q '立即更新' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -Fq '网络连接提示：更新下载可能受到 VPN、代理或网络线路影响。若下载失败或速度异常，可尝试切换网络，或调整 VPN/代理设置后重试；关闭 VPN 并不保证一定能解决问题。' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           python3 scripts/write_android_test_update_source.py v13
 
       - uses: actions/setup-java@v4

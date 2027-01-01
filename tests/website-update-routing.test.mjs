@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fetchJsonFromSources, isHttpsUrl, isValidUpdateHost } from '../update-routing.js';
+
+const websiteHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+assert.ok(websiteHtml.includes('网络连接提示：更新下载可能受到 VPN、代理或网络线路影响。若下载失败或速度异常，可尝试切换网络，或调整 VPN/代理设置后重试；关闭 VPN 并不保证一定能解决问题。'), 'Web page must contain the exact VPN/proxy/network update guidance.');
 
 const domestic = 'https://mirror.example/latest.json';
 const github = 'https://raw.githubusercontent.com/example/project/main/latest.json';
@@ -136,4 +140,4 @@ function response(url, value, options = {}) {
   assert.equal(attempts.get(github), 1);
 }
 
-console.log('PASS: 6 website update-source routing tests.');
+console.log('PASS: 6 website update-source routing tests and exact network guidance check.');
