@@ -1,24 +1,23 @@
 {
-  "versionCode": 9,
-  "versionName": "1.5.1",
-  "releaseName": "Video Audio Extractor 1.5.1",
+  "versionCode": 10,
+  "versionName": "1.6.0",
+  "releaseName": "视频音频提取器 1.6.0",
   "changelog": [
-    "转换历史记录改为独立页面，支持查看和管理历史记录",
-    "支持更多常见视频格式",
-    "优化应用名称及界面体验",
-    "从 1.5.1 起使用新的签名基准，后续版本沿用该签名"
+    "新增剪辑起止时间，可按指定片段导出音频。",
+    "优化更新源路由，优先尝试配置的可信来源，并保留 GitHub 备用下载。",
+    "增强完整安装包与差分包的 SHA-256 校验及失败回退。"
   ],
-  "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.5.1",
-  "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.5.1/Video-Audio-Extractor-1.5.1.apk",
-  "apkSha256": "6aead17283e9092cee6f3066f92c2e0d6c7deea5c35550d2d33afe228540936c",
+  "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.6.0",
+  "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.0/Video-Audio-Extractor-1.6.0.apk",
+  "apkSha256": "c41eeb8243a62063b19e814d2ad746436482fa472526839c32e0e761e70657a3",
   "patches": [
     {
-      "fromVersionCode": 8,
-      "toVersionCode": 9,
-      "patchUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.5.1/v1.5.0-to-v1.5.1.patch",
-      "patchSha256": "08af15a326a49c0d3b89ee19e9171fc2db60bb067ce8c0fbebbad416f11f26d4",
-      "oldApkSha256": "0fab2a14a84a788fc772e22715f6b4db811711c642b0fc095f80b1e4015c5153",
-      "targetApkSha256": "6aead17283e9092cee6f3066f92c2e0d6c7deea5c35550d2d33afe228540936c"
+      "fromVersionCode": 9,
+      "toVersionCode": 10,
+      "patchUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.0/v1.5.1-to-v1.6.0.patch",
+      "patchSha256": "fb16a24537c73281e3554e41127cc31a1034f50ba4548149799e74dffa5d4acb",
+      "oldApkSha256": "6aead17283e9092cee6f3066f92c2e0d6c7deea5c35550d2d33afe228540936c",
+      "targetApkSha256": "c41eeb8243a62063b19e814d2ad746436482fa472526839c32e0e761e70657a3"
     }
   ]
 }
