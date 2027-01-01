@@ -34,6 +34,16 @@ tap_target() {
   adb shell input tap $coords
 }
 
+longpress_target() {
+  local xml="$1"
+  local selector="$2"
+  local index="$3"
+  local coords
+  coords="$(python3 scripts/android_emulator_ui_tap.py "$xml" "$selector" "$index")"
+  read -r x y <<< "$coords"
+  adb shell input swipe "$x" "$y" "$x" "$y" 1000
+}
+
 adb install "$APK"
 adb push "$FIXTURE" "$REMOTE_FIXTURE"
 adb shell ls -l "$REMOTE_FIXTURE"
@@ -93,7 +103,27 @@ else
   tap_target /tmp/picker-roots-ui.xml downloads 0
   sleep 3
   dump_ui /sdcard/picker-downloads-ui.xml /tmp/picker-downloads-ui.xml
+  echo "Picker hierarchy before fixture selection:"
+  cat /tmp/picker-downloads-ui.xml
   tap_target /tmp/picker-downloads-ui.xml fixture 0
+fi
+
+sleep 2
+dump_ui /sdcard/picker-after-file-tap-ui.xml /tmp/picker-after-file-tap-ui.xml
+if grep -q 'package="com.google.android.apps.photos"' /tmp/picker-after-file-tap-ui.xml; then
+  echo "File tap opened the Photos preview; returning to the document picker."
+  adb shell input keyevent 4
+  sleep 2
+  dump_ui /sdcard/picker-after-back-ui.xml /tmp/picker-after-back-ui.xml
+  if grep -qi 'text="Select"\|text="Open"\|text="Use"\|text="Done"\|text="选择"\|text="打开"' /tmp/picker-after-back-ui.xml; then
+    tap_target /tmp/picker-after-back-ui.xml confirm 0
+  else
+    echo "No explicit picker confirmation button; long-pressing the fixture row to select it."
+    longpress_target /tmp/picker-after-back-ui.xml fixture 0
+    sleep 2
+    dump_ui /sdcard/picker-selected-ui.xml /tmp/picker-selected-ui.xml
+    tap_target /tmp/picker-selected-ui.xml confirm 0
+  fi
 fi
 
 sleep 20
