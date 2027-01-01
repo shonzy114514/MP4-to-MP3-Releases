@@ -1,3 +1,19 @@
+export function isHttpsUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && (url.port === '' || url.port === '443');
+  } catch {
+    return false;
+  }
+}
+
+export function isValidUpdateHost(value) {
+  if (typeof value !== 'string') return false;
+  const host = value.trim().toLowerCase();
+  return host.length <= 253 &&
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/.test(host);
+}
+
 export async function fetchJsonFromSources(urls, validate, isTrustedUpdateUrl, fetchImpl = fetch) {
   const failures = [];
   const valid = [];
