@@ -40,3 +40,16 @@ Upstream references:
 - https://github.com/ffmpegwasm/ffmpeg.wasm-core/tree/n4.3.1-wasm
 - https://ffmpegwasm.netlify.app/docs/faq/
 - https://ffmpeg.org/legal.html
+
+## LAME source provenance for 1.7
+
+### Android's existing wrapper
+- The pinned Android wrapper revision `9406e22a3fa7f19b6cd1af93030397287490bb13` bundles LAME C sources identifying themselves as LAME 3.100 in `version.h`.
+- The wrapper README states GPL-3.0-or-later for the wrapper project. The bundled LAME C source files carry their own GNU Library General Public License version 2-or-later notices. Keep both sets of notices; the app's GPL-3.0-only license is not a substitute for preserving the LAME file-level notices.
+- The corresponding-source package must retain the exact wrapper source archive and the applicable LGPL text. This is the Android dependency; it is separate from the LAME 4.1 source used by the Web and Windows candidate builds.
+
+### Web and Windows 1.7 candidate builds
+- Both candidate build pipelines use the official LAME 4.1 source release from the LAME SourceForge file area, pinned by SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`.
+- The official LAME project identifies LAME as LGPL-licensed. The exact source archive and its `COPYING` file are included in each candidate corresponding-source bundle.
+- The candidate build disables LAME's optional mpg123 decoder because FFmpeg performs input decoding; only the MP3 encoder library is required.
+- These are candidate build inputs only. They have not replaced the production Web or Windows binaries until their full build, conversion tests, source-bundle checks and release-gate review pass.
