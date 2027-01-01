@@ -9,15 +9,15 @@
   ],
   "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.6.0",
   "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.0/Video-Audio-Extractor-1.6.0.apk",
-  "apkSha256": "c41eeb8243a62063b19e814d2ad746436482fa472526839c32e0e761e70657a3",
+  "apkSha256": "3212d79ba654614eea0f6f153b071477023d7b23632e79cfcc60fca599472f1c",
   "patches": [
     {
       "fromVersionCode": 9,
       "toVersionCode": 10,
       "patchUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.0/v1.5.1-to-v1.6.0.patch",
-      "patchSha256": "fb16a24537c73281e3554e41127cc31a1034f50ba4548149799e74dffa5d4acb",
+      "patchSha256": "38cd1b1b84dfcc0134802a61ab1ef4986992de212c678707defe3881e72acdc4",
       "oldApkSha256": "6aead17283e9092cee6f3066f92c2e0d6c7deea5c35550d2d33afe228540936c",
-      "targetApkSha256": "c41eeb8243a62063b19e814d2ad746436482fa472526839c32e0e761e70657a3"
+      "targetApkSha256": "3212d79ba654614eea0f6f153b071477023d7b23632e79cfcc60fca599472f1c"
     }
   ]
 }
