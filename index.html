@@ -9,7 +9,7 @@
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#26364e;--muted:#9aabc2;--text:#eef4ff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#1c3457 0,var(--bg) 48%);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:32px 16px}
 main{max-width:720px;margin:auto}.brand{color:#9fc5ff;font-weight:700;letter-spacing:.08em;font-size:13px}.card{margin-top:20px;padding:26px;border:1px solid var(--line);border-radius:22px;background:rgba(18,29,48,.94);box-shadow:0 20px 70px #0005}
-h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(--muted);margin:8px 0 20px}.drop{display:block;border:1.5px dashed #49658c;border-radius:16px;padding:28px 18px;text-align:center;background:#0c1728;cursor:pointer}.drop:hover{border-color:#76adff}.file{margin-top:14px;color:#c8d8ef;overflow-wrap:anywhere}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}button,.link{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.primary{background:#76adff;color:#081426}.secondary{background:#243650;color:#e5efff}button:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:18px;color:#b9cbe4;min-height:26px}.bar{height:8px;background:#26364e;border-radius:99px;overflow:hidden;margin-top:10px}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#6b9fff,#8bd7ff);transition:width .2s}.note{font-size:13px;margin-top:18px;color:#91a4bf}.footer{display:flex;gap:18px;flex-wrap:wrap;margin:20px 4px;color:var(--muted);font-size:13px}.footer a{color:#a9caff}a{color:#a9caff}#download{display:none}.error{color:#ffb3b3}.downloads{margin-top:18px;padding:18px;border:1px solid var(--line);border-radius:16px;background:#0c1728}.downloads h2{font-size:19px;margin:0 0 6px}.downloads p{font-size:14px;margin:4px 0 12px}.download-links{display:flex;gap:10px;flex-wrap:wrap}.download-links a{background:#243650;color:#e5efff;border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:700}.download-links a.primary-link{background:#76adff;color:#081426}.version{font-size:12px;color:#91a4bf;margin-top:10px}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(--muted);margin:8px 0 20px}.drop{display:block;border:1.5px dashed #49658c;border-radius:16px;padding:28px 18px;text-align:center;background:#0c1728;cursor:pointer}.drop:hover{border-color:#76adff}.file{margin-top:14px;color:#c8d8ef;overflow-wrap:anywhere}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}button,.link{border:0;border-radius:12px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.primary{background:#76adff;color:#081426}.secondary{background:#243650;color:#e5efff}button:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:18px;color:#b9cbe4;min-height:26px}.bar{height:8px;background:#26364e;border-radius:99px;overflow:hidden;margin-top:10px}.bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#6b9fff,#8bd7ff);transition:width .2s}.note{font-size:13px;margin-top:18px;color:#91a4bf}.footer{display:flex;gap:18px;flex-wrap:wrap;margin:20px 4px;color:var(--muted);font-size:13px}.footer a{color:#a9caff}a{color:#a9caff}#download{display:none}.error{color:#ffb3b3}.downloads{margin-top:18px;padding:18px;border:1px solid var(--line);border-radius:16px;background:#0c1728}.downloads h2{font-size:19px;margin:0 0 6px}.downloads p{font-size:14px;margin:4px 0 12px}.download-links{display:flex;gap:10px;flex-wrap:wrap}.download-links a{background:#243650;color:#e5efff;border-radius:10px;padding:10px 14px;text-decoration:none;font-weight:700}.download-links a.primary-link{background:#76adff;color:#081426}.download-links a.backup-link{display:none}.download-links a.backup-link.visible{display:inline-flex}.version{font-size:12px;color:#91a4bf;margin-top:10px}
 </style>
 </head>
 <body>
@@ -36,7 +36,7 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(
 <h2 id="android-title">Android APK</h2>
 <p id="android-version">正在获取最新 Android 版本信息……</p>
 <div class="download-links">
-<a class="primary-link" id="android-apk" href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/latest">下载 Android APK</a>
+<a class="primary-link" id="android-apk" href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/latest">下载 Android APK</a><a class="backup-link" id="android-apk-backup" href="#" rel="noopener">备用下载</a>
 <a id="android-release" href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/latest">版本详情</a>
 </div>
 <div class="version">适用于 Android。安装前请确认下载来源与版本信息；Android 与 Windows 更新通道相互独立。</div>
@@ -45,8 +45,8 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.2;margin:8px 0 10px}p{color:var(
 <h2 id="windows-title">Windows 桌面版</h2>
 <p id="windows-version">正在获取最新 Windows 版本信息……</p>
 <div class="download-links">
-<a class="primary-link" id="windows-installer" href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.2/Video-Audio-Extractor-Windows-x64-setup.exe">下载 Windows 安装版</a>
-<a id="windows-portable" href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.2/Video-Audio-Extractor-Windows-x64-portable.zip">下载便携版 ZIP</a>
+<a class="primary-link" id="windows-installer" href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.2/Video-Audio-Extractor-Windows-x64-setup.exe">下载 Windows 安装版</a><a class="backup-link" id="windows-installer-backup" href="#" rel="noopener">安装版备用下载</a>
+<a id="windows-portable" href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/windows-v1.5.1.2/Video-Audio-Extractor-Windows-x64-portable.zip">下载便携版 ZIP</a><a class="backup-link" id="windows-portable-backup" href="#" rel="noopener">便携版备用下载</a>
 <a id="windows-release" href="https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/windows-v1.5.1.2">版本详情</a>
 </div>
 <div class="version">适用于 Windows 10/11 x64。安装版适合常规安装；便携版解压后运行，无需安装。</div>
@@ -134,6 +134,19 @@ async function getManifestSources(key,defaultGithubUrl){
  if(isTrustedUpdateUrl(defaultGithubUrl)) urls.push(defaultGithubUrl);
  return [...new Set(urls)];
 }
+function trustedArtifactCandidates(value,pluralKey,singularKey){
+ const candidates=[...(Array.isArray(value?.[pluralKey])?value[pluralKey]:[]),value?.[singularKey]].filter(v=>typeof v==='string'&&isTrustedUpdateUrl(v));
+ return [...new Set(candidates)];
+}
+function setPrimaryAndBackup(primaryId,backupId,urls){
+ const trusted=[...new Set(urls.filter(isTrustedUpdateUrl))];
+ if(!trusted.length) throw new Error('没有可信的 HTTPS 下载地址');
+ $(primaryId).href=trusted[0];
+ const backup=$(backupId);
+ if(trusted.length>1){backup.href=trusted[1];backup.classList.add('visible');}
+ else{backup.removeAttribute('href');backup.classList.remove('visible');}
+}
+
 async function fetchJsonFromSources(urls,validate){
  const failures=[];
  for(const url of urls){
@@ -160,9 +173,9 @@ async function fetchJsonFromSources(urls,validate){
  try{
   const meta=await fetchJsonFromSources(
    await getManifestSources('androidManifestUrl','https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/latest.json'),
-   value=>Boolean(value?.versionName&&(value?.apkUrl||value?.apkUrls?.length)&&value?.releaseUrl&&isTrustedUpdateUrl(value.apkUrl||value.apkUrls[0])&&isTrustedUpdateUrl(value.releaseUrl))
+   value=>Boolean(value?.versionName&&trustedArtifactCandidates(value,'apkUrls','apkUrl').length&&value?.releaseUrl&&isTrustedUpdateUrl(value.releaseUrl))
   );
-  document.getElementById('android-apk').href=meta.apkUrls?.[0]||meta.apkUrl;
+  setPrimaryAndBackup('android-apk','android-apk-backup',trustedArtifactCandidates(meta,'apkUrls','apkUrl'));
   document.getElementById('android-release').href=meta.releaseUrl;
   versionNode.textContent='最新版本：Android '+meta.versionName+' · '+(Array.isArray(meta.changelog)?meta.changelog.join('；'):'');
  }catch(error){
@@ -177,10 +190,10 @@ async function fetchJsonFromSources(urls,validate){
  try{
   const meta=await fetchJsonFromSources(
    await getManifestSources('windowsManifestUrl','https://raw.githubusercontent.com/shonzy114514/MP4-to-MP3-Releases/main/windows-latest.json'),
-   value=>Boolean(value?.versionName&&(value?.installerUrl||value?.installerUrls?.length)&&(value?.portableUrl||value?.portableUrls?.length)&&isTrustedUpdateUrl(value.installerUrl||value.installerUrls[0])&&isTrustedUpdateUrl(value.portableUrl||value.portableUrls[0]))
+   value=>Boolean(value?.versionName&&trustedArtifactCandidates(value,'installerUrls','installerUrl').length&&trustedArtifactCandidates(value,'portableUrls','portableUrl').length)
   );
-  document.getElementById('windows-installer').href=meta.installerUrls?.[0]||meta.installerUrl;
-  document.getElementById('windows-portable').href=meta.portableUrls?.[0]||meta.portableUrl;
+  setPrimaryAndBackup('windows-installer','windows-installer-backup',trustedArtifactCandidates(meta,'installerUrls','installerUrl'));
+  setPrimaryAndBackup('windows-portable','windows-portable-backup',trustedArtifactCandidates(meta,'portableUrls','portableUrl'));
   const tag='windows-v'+meta.versionName;
   document.getElementById('windows-release').href='https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/'+tag;
   versionNode.textContent='最新版本：Windows '+meta.versionName+' · '+(Array.isArray(meta.changelog)?meta.changelog.join('；'):'');
