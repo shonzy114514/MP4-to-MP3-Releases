@@ -21,7 +21,7 @@ The fork is based on https://github.com/naman14/TAndroidLame. The pinned upstrea
 The AndroidX dependencies retain their respective upstream licenses and notices.
 
 ## Corresponding source
-The 1.7 release workflow is configured to package the complete application project, local AAR dependency, this notice, license texts, and the exact pinned LAME wrapper source archive. The source archive is fetched from the wrapper's immutable commit and accompanied by a SHA-256 manifest and provenance report. This packaging path has been added but the final 1.7 source artifact has not yet been built and inspected. Build instructions and pinned dependency coordinates are documented in README-1.5.0.md.
+The 1.7 source-package workflow produced candidate artifact 18474203934 in run 53320072215. The downloaded outer ZIP and nested source ZIP passed archive integrity checks. The nested project reports versionCode=12 and versionName=1.7.0; the exact pinned wrapper archive is present and its SHA-256 matches third_party/SHA256SUMS.txt. The signed release workflow will rebuild and revalidate the final source package after the release gate is approved. Build instructions and pinned dependency coordinates are documented in README.md.
 
 This notice is informational and is not a substitute for reviewing upstream license files included in the source package.
 
@@ -60,7 +60,7 @@ Upstream references:
 - The corresponding-source package must retain the exact wrapper source archive and the applicable LGPL text. This is the Android dependency; it is separate from the LAME 4.1 source used by the Web and Windows candidate builds.
 
 ### Web and Windows 1.7 candidate builds
-- The Web candidate has built and integrated the official LAME 4.1 source release from the LAME SourceForge file area, pinned by SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`. The Windows candidate uses the same pinned source, but still needs a runner-backed build and media validation.
+- The Web candidate has built and integrated the official LAME 4.1 source release from the LAME SourceForge file area, pinned by SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`. The Windows candidate compiled the same pinned FFmpeg/LAME sources in run 53319881943, but its MP4 fixture step failed because it attempted to mux MP3 audio into an MP4 container. Commit a07e00e6a10e6132f4f560cf3027e56b14f72136 changes the regression fixture to AAC-in-MP4 and replaces persistent-runner-cache staging with the normal GitHub Actions artifact upload. A passing regression and corresponding-source artifact are still pending.
 - The official LAME project identifies LAME as LGPL-licensed. The exact source archive and its `COPYING` file are included in each candidate corresponding-source bundle.
 - The candidate build disables LAME's optional mpg123 decoder because FFmpeg performs input decoding; only the MP3 encoder library is required.
 - The Web candidate is present only in the 1.7 feature branch; it has not replaced the production website. The Windows candidate is not yet integrated into the Windows application.

@@ -57,6 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           cp LICENSE project/LICENSE
+          cp README.md project/README.md
           cp THIRD_PARTY_NOTICES.md project/THIRD_PARTY_NOTICES.md
           mkdir -p project/THIRD_PARTY_LICENSES
           cp -R THIRD_PARTY_LICENSES/. project/THIRD_PARTY_LICENSES/

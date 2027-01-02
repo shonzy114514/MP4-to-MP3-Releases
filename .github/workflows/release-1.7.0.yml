@@ -215,6 +215,7 @@ jobs:
 
       - name: Package reproducible source and notices
         run: |
+          cp README.md project/README.md
           cp LICENSE release-assets/LICENSE
           cp THIRD_PARTY_NOTICES.md release-assets/THIRD_PARTY_NOTICES.md
           cp scripts/apply_android_17_update_dialog.py release-assets/apply_android_17_update_dialog.py
