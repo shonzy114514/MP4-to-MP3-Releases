@@ -106,6 +106,35 @@ internal class VaeEngine(private val context: Context) {
         return Probe(source, audioIndex, mime, durationUs, manager.memoryClass, Runtime.getRuntime().availableProcessors().coerceAtLeast(1))
     }
 
+    companion object {
+        fun stageSequentialInput(
+            input: java.io.InputStream,
+            destination: File,
+            waitIfPaused: () -> Unit,
+            isCancelled: () -> Boolean,
+            onBytesCopied: (Long) -> Unit = {}
+        ): Long {
+            var copied = 0L
+            val buffer = ByteArray(64 * 1024)
+            java.io.BufferedInputStream(input, buffer.size).use { source ->
+                BufferedOutputStream(FileOutputStream(destination), buffer.size).use { output ->
+                    while (true) {
+                        waitIfPaused()
+                        if (isCancelled()) throw InterruptedException("用户取消转换")
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        copied += count
+                        onBytesCopied(copied)
+                    }
+                    output.flush()
+                }
+            }
+            require(copied > 0L) { "所选文件为空，未读取到视频数据。" }
+            return copied
+        }
+    }
+
     fun plan(probe: Probe, startUs: Long, endUs: Long?): Plan = Plan(
         probe,
         VaeEnginePlanner.plan(probe.mime, probe.durationUs, startUs, endUs, probe.memoryClassMb, probe.cpuCores)
