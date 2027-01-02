@@ -1,57 +1,41 @@
-name: Clean obsolete CI artifacts
+name: Audit obsolete CI artifacts (read-only)
 
 on:
-  push:
-    branches: [feature/1.7-foundation]
-    paths: [".github/workflows/cleanup-obsolete-artifacts.yml"]
   workflow_dispatch:
 
 permissions:
-  actions: write
+  actions: read
   contents: read
 
 jobs:
-  cleanup:
+  audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Delete only superseded test and duplicate artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          artifacts=$(gh api --paginate "repos/$REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | {id, name, workflow_run_id: .workflow_run.id, created_at, size_in_bytes}')
-          deleted=0
-          bytes=0
-          while IFS= read -r item; do
-            [ -n "$item" ] || continue
-            id=$(jq -r '.id' <<< "$item")
-            name=$(jq -r '.name' <<< "$item")
-            run_id=$(jq -r '.workflow_run_id' <<< "$item")
-            remove=false
-            case "$name" in
-              incremental-update-build-test|Android-1.6-update-routing-debug-verification|MP4转MP3-1.4.0-测试版-APK|MP4-to-MP3-v1.4.2-release-candidate|MP4-to-MP3-1.5.0-debug)
-                remove=true ;;
-              github-pages)
-                # Keep the newest known successful production Pages deployment artifact.
-                [ "$run_id" = "53223386055" ] || remove=true ;;
-              ffmpeg-wasm-0.13.0-candidate-audit)
-                # Keep the latest successful audit report.
-                [ "$run_id" = "53225776994" ] || remove=true ;;
-              android-1.7-source-audit-snapshot)
-                # Keep the newest source audit snapshot.
-                [ "$id" = "18437430008" ] || remove=true ;;
-              website-rendered-layouts)
-                # Keep the latest rendered-layout evidence.
-                [ "$run_id" = "53226484708" ] || remove=true ;;
-            esac
-            if [ "$remove" = true ]; then
-              size=$(jq -r '.size_in_bytes' <<< "$item")
-              echo "Deleting obsolete artifact id=$id name=$name run=$run_id size=$size"
-              gh api --method DELETE "repos/$REPOSITORY/actions/artifacts/$id" >/dev/null
-              deleted=$((deleted + 1))
-              bytes=$((bytes + size))
-            fi
-          done < <(jq -c '.[]' <<< "$(printf '%s\n' "$artifacts" | jq -s '.')")
-          echo "Deleted $deleted obsolete artifacts; reclaimed $(numfmt --to=iec "$bytes") bytes."
+      - name: Report historical artifact candidates without deleting anything
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner, repo, per_page: 100 }
+            );
+            const names = new Set([
+              "incremental-update-build-test",
+              "Android-1.6-update-routing-debug-verification",
+              "MP4转MP3-1.4.0-测试版-APK",
+              "MP4-to-MP3-v1.4.2-release-candidate",
+              "MP4-to-MP3-1.5.0-debug",
+              "github-pages",
+              "ffmpeg-wasm-0.13.0-candidate-audit",
+              "android-1.7-source-audit-snapshot",
+              "website-rendered-layouts"
+            ]);
+            const candidates = artifacts.filter(a => !a.expired && names.has(a.name));
+            for (const artifact of candidates) {
+              core.info(`Historical candidate only: ${artifact.name}; id=${artifact.id}; bytes=${artifact.size_in_bytes}; created=${artifact.created_at}`);
+            }
+            core.info(`Scanned ${artifacts.length} artifacts; listed ${candidates.length} historical candidate(s).`);
+            core.info("READ-ONLY: no artifact was deleted, changed, or expired.");
