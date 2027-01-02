@@ -20,8 +20,10 @@ const fs = require('node:fs');
       const modes = [];
       let validated = false;
       const pageErrors = [];
+      const consoleErrors = [];
       page.on('pageerror', error => pageErrors.push(error.message));
       page.on('console', message => {
+        if (message.type() === 'error') consoleErrors.push(message.text());
         const text = message.text();
         const match = text.match(/\[VAE\] plan=(stream-copy|transcode)/);
         if (match) modes.push(match[1]);
@@ -36,13 +38,23 @@ const fs = require('node:fs');
         await page.locator('#clip-end').fill('00:00:03');
         await page.locator('#output-format').selectOption('mp3');
         await page.locator('#convert').click();
-        await page.waitForFunction(
-          () => document.querySelector('#status')?.textContent?.startsWith('转换完成！'),
-          null,
-          { timeout: 120000 }
-        );
+        try {
+          await page.waitForFunction(
+            () => document.querySelector('#status')?.textContent?.startsWith('转换完成！'),
+            null,
+            { timeout: 120000 }
+          );
+        } catch (error) {
+          const currentStatus = await page.locator('#status').textContent().catch(() => '<unavailable>');
+          throw new Error(fixture.label + ': conversion did not complete; status=' + currentStatus +
+            '; VAE modes=' + modes.join(',') + '; pageErrors=' + pageErrors.join(' | ') +
+            '; consoleErrors=' + consoleErrors.join(' | ') + '; wait=' + error.message);
+        }
         if (!modes.includes('transcode') || !validated) {
-          throw new Error(fixture.label + ': browser did not complete VAE transcode and output validation.');
+          const currentStatus = await page.locator('#status').textContent().catch(() => '<unavailable>');
+          throw new Error(fixture.label + ': VAE transcode/output validation missing; status=' + currentStatus +
+            '; VAE modes=' + modes.join(',') + '; pageErrors=' + pageErrors.join(' | ') +
+            '; consoleErrors=' + consoleErrors.join(' | '));
         }
         const [download] = await Promise.all([
           page.waitForEvent('download'),
