@@ -128,31 +128,26 @@ source = source[:worker_start] + new_worker + source[worker_end:]
 helper = r'''
 
     private fun copyUriToCache(uri: Uri, destination: File, expectedBytes: Long?) {
-        updateStatus("正在读取视频…", null)
         var copied = 0L
         val buffer = ByteArray(64 * 1024)
+        updateStatus("正在读取视频…", null)
         contentResolver.openInputStream(uri)?.use { rawInput ->
-            BufferedInputStream(rawInput, buffer.size).use { input ->
-                BufferedOutputStream(FileOutputStream(destination), buffer.size).use { output ->
-                    while (true) {
-                        waitIfPaused()
-                        if (cancelRequested) throw InterruptedException("用户取消转换")
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
-                        copied += count
-                        if (copied % (4L * 1024 * 1024) < buffer.size) {
-                            val message = if (expectedBytes != null && expectedBytes > 0L) {
-                                "正在读取视频… ${formatBytes(copied)} / ${formatBytes(expectedBytes)}"
-                            } else {
-                                "正在读取视频… ${formatBytes(copied)}"
-                            }
-                            updateStatus(message, null)
+            copied = VaeEngine.stageSequentialInput(
+                rawInput, destination,
+                waitIfPaused = { waitIfPaused() },
+                isCancelled = { cancelRequested },
+                onBytesCopied = { total ->
+                    copied = total
+                    if (total % (4L * 1024 * 1024) < buffer.size) {
+                        val message = if (expectedBytes != null && expectedBytes > 0L) {
+                            "正在读取视频… ${formatBytes(total)} / ${formatBytes(expectedBytes)}"
+                        } else {
+                            "正在读取视频… ${formatBytes(total)}"
                         }
+                        updateStatus(message, null)
                     }
-                    output.flush()
                 }
-            }
+            )
         } ?: error("无法打开所选视频。请重新选择文件并授予访问权限。")
         require(copied > 0L) { "所选文件为空，未读取到视频数据。" }
         logLine("Fallback source staging completed; bytes=$copied")
