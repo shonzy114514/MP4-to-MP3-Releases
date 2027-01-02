@@ -23,7 +23,7 @@ const fs = require('node:fs');
       page.on('pageerror', error => pageErrors.push(error.message));
       page.on('console', message => {
         const text = message.text();
-        const match = text.match(/\\[VAE\\] plan=(stream-copy|transcode)/);
+        const match = text.match(/\[VAE\] plan=(stream-copy|transcode)/);
         if (match) modes.push(match[1]);
         if (text.includes('[VAE] output validated')) validated = true;
       });
