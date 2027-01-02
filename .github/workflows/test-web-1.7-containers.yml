@@ -44,7 +44,6 @@ jobs:
           test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/fixture.webm)" = "opus"
           test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/fixture.mkv)" = "aac"
           test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/fixture.mov)" = "aac"
-          ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/fixture.webm /tmp/fixture.mkv /tmp/fixture.mov || true
 
       - name: Run real-browser container conversions against the checked-in audio-only core
         env:
