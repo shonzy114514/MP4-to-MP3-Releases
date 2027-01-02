@@ -17,12 +17,22 @@ ENV EM_TOOLCHAIN_FILE=$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscript
 ENV PKG_CONFIG_PATH=$EM_PKG_CONFIG_PATH
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends pkg-config autoconf automake libtool ca-certificates git curl && \
+    apt-get install -y --no-install-recommends build-essential m4 perl pkg-config autoconf automake libtool ca-certificates git curl && \
     rm -rf /var/lib/apt/lists/*
 
 # Use the official LAME source release, not an unverified repackaged fork.
 # SourceForge publishes this exact archive's SHA-256 on the release download page.
 FROM emsdk-base AS lame-builder
+COPY autoconf-2.73.tar.gz /tmp/autoconf-2.73.tar.gz
+RUN echo "259ddfa3bddc799cfb81489cc0f17dfdf1bd6d1505dda53c0f45ff60d6a4f9a7  /tmp/autoconf-2.73.tar.gz" | sha256sum -c -
+RUN mkdir -p /tmp/autoconf-2.73 && \
+    tar -xzf /tmp/autoconf-2.73.tar.gz --strip-components=1 -C /tmp/autoconf-2.73 && \
+    cd /tmp/autoconf-2.73 && \
+    ./configure --prefix=/opt/autoconf-2.73 && \
+    make -j"$(nproc)" && \
+    make install && \
+    /opt/autoconf-2.73/bin/autoconf --version | head -n 1 | grep -F "2.73"
+ENV PATH="/opt/autoconf-2.73/bin:${PATH}"
 COPY lame-4.1.tar.gz /tmp/lame-4.1.tar.gz
 RUN echo "9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11  /tmp/lame-4.1.tar.gz" | sha256sum -c -
 WORKDIR /src
@@ -56,7 +66,10 @@ RUN sed -i '/--disable-frontend/a\  --disable-decoder' /src/build.sh && \
     mkdir -p /opt/share/licenses/lame && \
     cp /tmp/lame-4.1.tar.gz /opt/share/licenses/lame/ && \
     test -f /src/COPYING && cp /src/COPYING /opt/share/licenses/lame/COPYING && \
-    if [ -f /src/LICENSE ]; then cp /src/LICENSE /opt/share/licenses/lame/LICENSE; fi
+    if [ -f /src/LICENSE ]; then cp /src/LICENSE /opt/share/licenses/lame/LICENSE; fi && \
+    mkdir -p /opt/share/licenses/build-tools/autoconf && \
+    cp /tmp/autoconf-2.73.tar.gz /opt/share/licenses/build-tools/autoconf/ && \
+    cp /tmp/autoconf-2.73/COPYING /opt/share/licenses/build-tools/autoconf/COPYING
 
 # FFmpeg 9.1 is built without GPL, LGPLv3-only, and nonfree components.
 # Only selected audio decoders and MP3/WAV/FLAC output encoders are enabled.
@@ -118,3 +131,4 @@ COPY --from=ffmpeg-builder /src/config.h /build-audit/ffmpeg-config.h
 COPY --from=ffmpeg-builder /src/COPYING.LGPLv2.1 /build-audit/FFmpeg-COPYING.LGPLv2.1
 COPY --from=ffmpeg-builder /src/COPYING.GPLv2 /build-audit/FFmpeg-COPYING.GPLv2
 COPY --from=lame-builder /opt/share/licenses/lame /build-audit/lame
+COPY --from=lame-builder /opt/share/licenses/build-tools /build-audit/build-tools
