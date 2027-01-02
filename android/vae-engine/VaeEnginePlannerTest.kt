@@ -2,9 +2,25 @@ package com.shonzy.mp3converter
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import java.io.ByteArrayInputStream
+import java.io.File
 import org.junit.Test
 
 class VaeEnginePlannerTest {
+    @Test fun sequentialInputStreamIsStagedCompletelyToCacheFile() {
+        val bytes = ByteArray(180_123) { (it % 251).toByte() }
+        val destination = File.createTempFile("vae-stage-test", ".bin")
+        try {
+            val copied = VaeEngine.stageSequentialInput(ByteArrayInputStream(bytes), destination, {}, { false })
+            assertEquals(bytes.size.toLong(), copied)
+            assertEquals(bytes.size.toLong(), destination.length())
+            assertTrue(destination.readBytes().contentEquals(bytes))
+        } finally {
+            destination.delete()
+        }
+    }
+
     @Test fun existingMp3WithoutClipUsesDirectCopy() {
         val result = VaeEnginePlanner.plan("audio/mpeg", 5_000_000L, 0L, null, 256, 8)
         assertEquals(VaeEnginePlanner.Mode.DIRECT_MP3_COPY, result.mode)
