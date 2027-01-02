@@ -282,7 +282,7 @@ jobs:
           path: |
             ${{ runner.temp }}/audio-core-artifacts/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       - name: Integrate validated 0.13.0 wrapper and audio-only core into the feature branch
         if: github.ref == 'refs/heads/feature/1.7-foundation'
