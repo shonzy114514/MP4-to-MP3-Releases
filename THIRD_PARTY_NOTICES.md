@@ -95,3 +95,12 @@ The workflow artifact `FFmpeg-WASM-audio-only-candidate` (artifact ID 1843220857
 Candidate output sizes: `ffmpeg-core.js` 216,582 bytes; `ffmpeg-core.wasm` 9,005,056 bytes. Compared with the 32,129,114-byte legacy WASM core on main, the candidate core file is about 72.0% smaller. This comparison covers the WASM core file only, not the complete website or end-user download size, and it does not demonstrate faster conversion.
 
 The source-bundle contents and checksum gate is approved. The LAME 4.1 `COPYING` file is LGPL-2.0 (GNU Library General Public License Version 2, June 1991), not LGPL-2.1. Static-link relinkability, a modified-LAME rebuild test and independent legal review remain pending. The candidate is integrated into the 1.7 feature branch only; it is not production deployed.
+
+
+## Build-time tooling for the Web audio-only candidate
+
+### GNU Autoconf 2.73
+
+- Used only to regenerate the configure script from the pinned LAME 4.1 source tree, whose configure input requires Autoconf 2.73 or newer.
+- Exact GNU source archive: `autoconf-2.73.tar.gz`, SHA-256 `259ddfa3bddc799cfb81489cc0f17dfdf1bd6d1505dda53c0f45ff60d6a4f9a7`. The archive and its license materials are included in the corresponding-source package.
+- Autoconf is a build-time tool and is not linked into or shipped in the FFmpeg WebAssembly runtime. The Autoconf configure-script exception applies to eligible generated configure output; it is not a blanket exception for the Autoconf program itself. Preserve the exact source archive and license materials when redistributing the build-source bundle.
