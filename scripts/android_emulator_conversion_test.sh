@@ -114,6 +114,7 @@ if ! push_fixture_to /sdcard/Download; then
   push_fixture_to /sdcard/Movies
 fi
 adb shell ls -l "$REMOTE_FIXTURE"
+adb logcat -c
 # Avoid kicking off a full media-library scan on the API 28 emulator; the Storage Access Framework can browse Movies directly.
 adb shell monkey -p com.shonzy.mp3converter 1
 sleep 5
@@ -255,14 +256,23 @@ fi
 # The app writes the exported file to the public Downloads/MP4转MP3 folder.
 # Read that exact path from the visible conversion result instead of searching
 # app-private storage (the export is intentionally not stored there).
-REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/$OUTPUT_NAME"
+# Read the exact exported path reported by the app. The media provider may
+# assign a collision suffix such as "(1)" when the same fixture is converted twice.
+REMOTE_OUTPUT="$(python3 - <<'PY'
+import re
+import xml.etree.ElementTree as ET
+root = ET.parse("/tmp/conversion-result-ui.xml").getroot()
+text = " ".join(node.attrib.get("text", "") for node in root.iter("node"))
+match = re.search(r"位置：内部存储/(Download/MP4转MP3/[^\\s<]+)", text)
+if not match:
+    raise SystemExit("Could not extract the app-reported Downloads path from the result UI.")
+print("/sdcard/" + match.group(1))
+PY
+)"
 for _ in $(seq 1 10); do
   if adb shell test -s "$REMOTE_OUTPUT"; then break; fi
   sleep 1
 done
-if ! adb shell test -s "$REMOTE_OUTPUT"; then
-  REMOTE_OUTPUT="$(adb shell find /sdcard/Download -type f -iname "$OUTPUT_NAME" 2>/dev/null | head -n 1 | tr -d '\\r')"
-fi
 if [ -n "$REMOTE_OUTPUT" ] && adb shell test -s "$REMOTE_OUTPUT"; then
   adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
 else
