@@ -74,13 +74,11 @@ jobs:
           cp project/app/src/main/java/com/shonzy/mp3converter/VaeEngine.kt android-source-audit/patched/VaeEngine-1.7.0.kt
           cp project/app/src/test/java/com/shonzy/mp3converter/VaeEnginePlannerTest.kt android-source-audit/patched/VaeEnginePlannerTest.kt
 
-      - name: Upload Android source audit snapshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-1.7-source-audit-snapshot
-          path: android-source-audit/
-          if-no-files-found: error
-          retention-days: 7
+      - name: Keep Android source audit snapshot on the ephemeral runner only
+        run: |
+          test -s android-source-audit/original/MainActivity-1.6.1.kt
+          test -s android-source-audit/patched/MainActivity-1.7.0.kt
+          test -s android-source-audit/patched/VaeEngine-1.7.0.kt
 
       - uses: actions/setup-java@v4
         with:
