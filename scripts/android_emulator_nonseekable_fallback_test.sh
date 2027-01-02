@@ -75,6 +75,7 @@ class NonSeekableFallbackTestActivity : Activity() {
             var staged: File? = null
             val output = File(filesDir, "nonseekable-fallback.mp3")
             try {
+                Log.i(tag, "START: activity entered regression test")
                 val engine = VaeEngine(this)
                 val uri = Uri.parse("content://com.shonzy.mp3converter.nonseekable/fixture.mp4")
                 check(engine.probe(uri) == null) { "Pipe-backed provider was unexpectedly considered seekable." }
@@ -115,7 +116,7 @@ adb logcat -c
 adb shell am start -n "$PKG/.NonSeekableFallbackTestActivity"
 PASS=0
 for attempt in $(seq 1 45); do
-  LOGS="$(adb logcat -d -s VAE_NONSEEKABLE_TEST:I VAE_NONSEEKABLE_TEST:E)"
+  LOGS="$(adb logcat -d | grep 'VAE_NONSEEKABLE_TEST' || true)"
   if printf '%s\n' "$LOGS" | grep -q 'PASS: fallback staged file probed, planned, executed and validated'; then PASS=1; break; fi
   if printf '%s\n' "$LOGS" | grep -q 'FAIL: non-seekable fallback regression'; then printf '%s\n' "$LOGS"; exit 1; fi
   sleep 1
