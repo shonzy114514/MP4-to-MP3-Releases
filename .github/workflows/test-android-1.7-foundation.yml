@@ -7,6 +7,7 @@ on:
       - "scripts/apply_android_17_vae_engine.py"
       - "scripts/android_emulator_conversion_test.sh"
       - "scripts/android_emulator_mp3_copy_test.sh"
+      - "scripts/android_emulator_nonseekable_fallback_test.sh"
       - "android/vae-engine/**"
       - "scripts/android_emulator_update_dialog_test.sh"
       - "scripts/android_emulator_ui_tap.py"
