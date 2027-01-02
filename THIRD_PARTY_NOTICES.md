@@ -99,6 +99,14 @@ The source-bundle contents and checksum gate is approved. The LAME 4.1 `COPYING`
 
 ## Build-time tooling for the Web audio-only candidate
 
+## Windows 1.7 FFmpeg distribution status
+
+The current Windows application workflow still downloads the Gyan FFmpeg 9.1 Essentials binary archive (pinned by SHA-256). Its build-configuration check explicitly requires `--enable-gpl` and `--enable-version3`, and rejects `--enable-nonfree`. The portable application package includes the archive's `LICENSE` and `README.txt`, plus build information and executable hashes, but it does not yet include the complete corresponding FFmpeg source and external-library source package. The Windows FFmpeg source/license gate therefore remains pending.
+
+A separate Windows audio-only candidate workflow is building FFmpeg 9.1 from the pinned source commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5` together with official LAME 4.1 source pinned by SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`. That candidate disables GPL, version-3 and nonfree components, and enables the selected audio decoders, MOV/MP4 demuxer/muxer, filters and `libmp3lame`. It is not yet integrated into the Windows application. Its runner-backed MP4 regression, source bundle, checksums and distribution notices must pass review before it can replace the current runtime.
+
+Do not treat the separate candidate build as evidence that the current Windows application already ships that LGPL-configured binary. The selected Windows runtime and its complete corresponding-source/license package must be verified before the Windows release gate can be approved.
+
 ### GNU Autoconf 2.73
 
 - Used only to regenerate the configure script from the pinned LAME 4.1 source tree, whose configure input requires Autoconf 2.73 or newer.
