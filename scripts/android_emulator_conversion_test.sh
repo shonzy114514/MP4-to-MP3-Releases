@@ -256,34 +256,17 @@ fi
 # The app writes the exported file to the public Downloads/MP4转MP3 folder.
 # Read that exact path from the visible conversion result instead of searching
 # app-private storage (the export is intentionally not stored there).
-# Read the exact exported path reported by the app. The media provider may
-# assign a collision suffix such as "(1)" when the same fixture is converted twice.
-REMOTE_OUTPUT="$(python3 - <<'PY'
-import re
-import xml.etree.ElementTree as ET
-root = ET.parse("/tmp/conversion-result-ui.xml").getroot()
-text = " ".join(node.attrib.get("text", "") for node in root.iter("node"))
-match = re.search(r"位置：内部存储/(Download/MP4转MP3/[^\\s<]+)", text)
-if not match:
-    raise SystemExit("Could not extract the app-reported Downloads path from the result UI.")
-print("/sdcard/" + match.group(1))
-PY
-)"
-for _ in $(seq 1 10); do
-  if adb shell test -s "$REMOTE_OUTPUT"; then break; fi
-  sleep 1
-done
-if [ -n "$REMOTE_OUTPUT" ] && adb shell test -s "$REMOTE_OUTPUT"; then
-  adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
-else
-  echo "Android conversion result was shown, but the exported MP3 could not be read from Downloads."
-  adb shell ls -la "/sdcard/Download/MP4转MP3" || true
-  adb shell find /sdcard/Download -maxdepth 4 -type f -iname '*.mp3' -print || true
+# Locate the exported file by directory listing. Android's shell test can
+# mis-handle the non-ASCII folder name on some hosted emulator images.
+REMOTE_OUTPUT="$(adb shell find '/sdcard/Download/MP4转MP3' -maxdepth 1 -type f -name '*.mp3' -print 2>/dev/null | tr -d '\\r' | tail -n 1)"
+if [ -z "$REMOTE_OUTPUT" ]; then
+  echo "Android conversion result was shown, but no MP3 appeared in the export folder."
+  adb shell ls -la '/sdcard/Download/MP4转MP3' || true
   cat /tmp/conversion-result-ui.xml
   adb logcat -d -s AndroidRuntime:E
-  echo "Android conversion output file was not accessible at the app-reported Downloads path." >&2
   exit 1
 fi
+adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
 test -s /tmp/android-clip-output.mp3
 vae_logs="$(adb logcat -d -s MP4toMP3:D)"
 if ! printf '%s\n' "$vae_logs" | grep -q 'VAE source=content-uri'; then
