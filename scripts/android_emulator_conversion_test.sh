@@ -4,7 +4,9 @@ set -euo pipefail
 APK="${APK_PATH:-project/app/build/outputs/apk/debug/app-debug.apk}"
 SKIP_APK_INSTALL="${SKIP_APK_INSTALL:-false}"
 APP_VERSION_LABEL="${APP_VERSION_LABEL:-Android debug APK}"
-FIXTURE="android-clip-fixture.mp4"
+FIXTURE="${ANDROID_CLIP_FIXTURE:-android-clip-fixture.mp4}"
+FIXTURE_NAME="$(basename "$FIXTURE")"
+OUTPUT_NAME="${FIXTURE_NAME%.*}.mp3"
 REMOTE_DIR="/sdcard/Movies"
 REMOTE_FIXTURE="$REMOTE_DIR/android-clip-fixture.mp4"
 ADB_BIN="$(command -v adb)"
@@ -84,7 +86,7 @@ fi
 
 push_fixture_to() {
   local directory="$1"
-  local target="$directory/android-clip-fixture.mp4"
+  local target="$directory/$FIXTURE_NAME"
   for attempt in $(seq 1 5); do
     if ! timeout 8s adb wait-for-device; then
       adb kill-server >/dev/null 2>&1 || true
@@ -253,13 +255,13 @@ fi
 # The app writes the exported file to the public Downloads/MP4转MP3 folder.
 # Read that exact path from the visible conversion result instead of searching
 # app-private storage (the export is intentionally not stored there).
-REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/android-clip-fixture.mp3"
+REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/$OUTPUT_NAME"
 for _ in $(seq 1 10); do
   if adb shell test -s "$REMOTE_OUTPUT"; then break; fi
   sleep 1
 done
 if ! adb shell test -s "$REMOTE_OUTPUT"; then
-  REMOTE_OUTPUT="$(adb shell find /sdcard/Download -type f -iname 'android-clip-fixture.mp3' 2>/dev/null | head -n 1 | tr -d '\\r')"
+  REMOTE_OUTPUT="$(adb shell find /sdcard/Download -type f -iname '$OUTPUT_NAME' 2>/dev/null | head -n 1 | tr -d '\\r')"
 fi
 if [ -n "$REMOTE_OUTPUT" ] && adb shell test -s "$REMOTE_OUTPUT"; then
   adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
