@@ -45,7 +45,7 @@ RUN set -eux; \
       if [ -f /src/configure.ac ] || [ -f /src/configure.in ]; then \
         (cd /src && autoreconf -fi); \
       else \
-        CONFIGURE_INPUT="$(find /src -maxdepth 4 -type f \\( -name configure.ac -o -name configure.in \\) -print -quit)"; \
+        CONFIGURE_INPUT="$(find /src -maxdepth 4 -type f \( -name configure.ac -o -name configure.in \) -print -quit)"; \
         if [ -z "$CONFIGURE_INPUT" ]; then \
           echo "LAME source archive contains no configure, configure.ac, or configure.in." >&2; \
           find /src -maxdepth 2 -type f -print | sort | head -n 80; \
