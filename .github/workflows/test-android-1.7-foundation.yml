@@ -165,3 +165,4 @@ jobs:
             bash scripts/android_emulator_conversion_test.sh
             ANDROID_CLIP_FIXTURE=android-mp3-audio-track-fixture.mp4 bash scripts/android_emulator_conversion_test.sh
             bash scripts/android_emulator_mp3_copy_test.sh
+            bash scripts/android_emulator_nonseekable_fallback_test.sh
