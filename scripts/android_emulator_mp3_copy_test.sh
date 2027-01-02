@@ -29,13 +29,6 @@ tap_target() {
   adb shell input tap $coords
 }
 
-longpress_target() {
-  local xml="$1" selector="$2" index="$3" coords x y
-  coords="$(python3 scripts/android_emulator_ui_tap.py "$xml" "$selector" "$index")"
-  read -r x y <<< "$coords"
-  adb shell input swipe "$x" "$y" "$x" "$y" 1000
-}
-
 if [ ! -s "$APK" ]; then echo "Missing Android APK: $APK" >&2; exit 1; fi
 if [ ! -s "$FIXTURE" ]; then echo "Missing MP3 stream-copy fixture: $FIXTURE" >&2; exit 1; fi
 timeout 90s "$ADB_BIN" install -r "$APK"
@@ -71,7 +64,7 @@ dump_ui /sdcard/mp3-copy-picker.xml /tmp/mp3-copy-picker.xml
 if grep -Fq "$FIXTURE_NAME" /tmp/mp3-copy-picker.xml; then
   cp /tmp/mp3-copy-picker.xml /tmp/mp3-copy-file.xml
 else
-  if grep -qi "Show roots\\|content-desc=\\"Show roots\\"" /tmp/mp3-copy-picker.xml; then
+  if grep -qi 'Show roots' /tmp/mp3-copy-picker.xml; then
     tap_target /tmp/mp3-copy-picker.xml roots 0
     sleep 2
     dump_ui /sdcard/mp3-copy-roots.xml /tmp/mp3-copy-roots.xml
@@ -102,15 +95,10 @@ else
   dump_ui /sdcard/mp3-copy-files.xml /tmp/mp3-copy-file.xml
 fi
 
-longpress_target /tmp/mp3-copy-file.xml "fixture:$FIXTURE_NAME" 0
-sleep 2
-dump_ui /sdcard/mp3-copy-selected.xml /tmp/mp3-copy-selected.xml
-if grep -q 'package="com.google.android.apps.photos"' /tmp/mp3-copy-selected.xml; then
-  echo "SAF picker opened Photos instead of selecting the MP3 fixture." >&2
-  cat /tmp/mp3-copy-selected.xml
-  exit 1
-fi
-tap_target /tmp/mp3-copy-selected.xml confirm 0
+# Android 15's SAF ACTION_OPEN_DOCUMENT picker opens a file on a single tap.
+# Long-press enters selection mode but does not expose a confirm button on this
+# emulator image, so tapping the actual file card is the deterministic action.
+tap_target /tmp/mp3-copy-file.xml "fixture:$FIXTURE_NAME" 0
 
 for attempt in $(seq 1 45); do
   if adb shell test -s "$REMOTE_OUTPUT"; then break; fi
