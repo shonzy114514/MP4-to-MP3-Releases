@@ -8,7 +8,7 @@ FIXTURE="${ANDROID_CLIP_FIXTURE:-android-clip-fixture.mp4}"
 FIXTURE_NAME="$(basename "$FIXTURE")"
 OUTPUT_NAME="${FIXTURE_NAME%.*}.mp3"
 REMOTE_DIR="/sdcard/Movies"
-REMOTE_FIXTURE="$REMOTE_DIR/android-clip-fixture.mp4"
+REMOTE_FIXTURE="$REMOTE_DIR/$FIXTURE_NAME"
 ADB_BIN="$(command -v adb)"
 adb() {
   timeout 8s "$ADB_BIN" "$@"
@@ -166,7 +166,7 @@ tap_target /tmp/clip-ready-ui.xml button 0
 sleep 4
 dump_ui /sdcard/picker-ui.xml /tmp/picker-ui.xml
 
-if grep -q 'android-clip-fixture.mp4' /tmp/picker-ui.xml; then
+if grep -Fq "$FIXTURE_NAME" /tmp/picker-ui.xml; then
   cp /tmp/picker-ui.xml /tmp/picker-movies-ui.xml
 else
   # On Android 15 the SAF picker opens in Recent and hides Movies behind Show roots.
@@ -261,7 +261,7 @@ for _ in $(seq 1 10); do
   sleep 1
 done
 if ! adb shell test -s "$REMOTE_OUTPUT"; then
-  REMOTE_OUTPUT="$(adb shell find /sdcard/Download -type f -iname '$OUTPUT_NAME' 2>/dev/null | head -n 1 | tr -d '\\r')"
+  REMOTE_OUTPUT="$(adb shell find /sdcard/Download -type f -iname "$OUTPUT_NAME" 2>/dev/null | head -n 1 | tr -d '\\r')"
 fi
 if [ -n "$REMOTE_OUTPUT" ] && adb shell test -s "$REMOTE_OUTPUT"; then
   adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
