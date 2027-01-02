@@ -21,6 +21,37 @@ class VaeEnginePlannerTest {
         }
     }
 
+    @Test fun cancelledSequentialStagingDeletesPartialCacheFile() {
+        val bytes = ByteArray(180_123) { (it % 251).toByte() }
+        val destination = File.createTempFile("vae-stage-cancel", ".bin")
+        try {
+            var pauseChecks = 0
+            org.junit.Assert.assertThrows(InterruptedException::class.java) {
+                VaeEngine.stageSequentialInput(
+                    ByteArrayInputStream(bytes),
+                    destination,
+                    { pauseChecks++ },
+                    { pauseChecks >= 2 }
+                )
+            }
+            assertTrue(!destination.exists() || destination.length() == 0L)
+        } finally {
+            destination.delete()
+        }
+    }
+
+    @Test fun emptySequentialInputIsRejectedAndCacheFileRemoved() {
+        val destination = File.createTempFile("vae-stage-empty", ".bin")
+        try {
+            assertThrows(IllegalArgumentException::class.java) {
+                VaeEngine.stageSequentialInput(ByteArrayInputStream(byteArrayOf()), destination, {}, { false })
+            }
+            assertTrue(!destination.exists() || destination.length() == 0L)
+        } finally {
+            destination.delete()
+        }
+    }
+
     @Test fun existingMp3WithoutClipUsesDirectCopy() {
         val result = VaeEnginePlanner.plan("audio/mpeg", 5_000_000L, 0L, null, 256, 8)
         assertEquals(VaeEnginePlanner.Mode.DIRECT_MP3_COPY, result.mode)
