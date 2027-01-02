@@ -40,6 +40,30 @@ jobs:
           WEBSITE_BASE_URL=http://127.0.0.1:4173/ \
           WEBSITE_SCREENSHOT_DIR=/tmp/website-visual-output \
             node tests/website-visual-e2e.cjs
+
+      - name: Package runnable Web 1.7 preview
+        run: |
+          mkdir -p /tmp/web-1.7-preview
+          cp index.html audio-conversion.js update-routing.js update-sources.json /tmp/web-1.7-preview/
+          cp -R vendor /tmp/web-1.7-preview/vendor
+          cat > /tmp/web-1.7-preview/README.txt <<'EOF'
+          Video Audio Extractor Web 1.7 preview
+          Extract this archive, then serve this directory over HTTP (do not open index.html as file://).
+          Example: python3 -m http.server 4173
+          Visit http://127.0.0.1:4173/
+          This is a development preview, not the production Pages deployment.
+          EOF
+          cd /tmp
+          zip -qr web-1.7-preview.zip web-1.7-preview
+      - name: Upload runnable Web 1.7 preview bundle
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Video-Audio-Extractor-Web-1.7-preview
+          path: /tmp/web-1.7-preview.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload rendered website screenshots
         if: always()
         uses: actions/upload-artifact@v4
