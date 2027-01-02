@@ -130,6 +130,10 @@ jobs:
             -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart \
             android-clip-fixture.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 android-clip-fixture.mp4
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i sine=frequency=660:sample_rate=44100 \
+            -t 5 -c:a libmp3lame -q:a 2 android-stream-copy-fixture.mp3
+          ffprobe -v error -show_entries format=duration -of csv=p=0 android-stream-copy-fixture.mp3
 
       - name: Enable KVM for production APK emulator regression
         run: |
@@ -159,6 +163,7 @@ jobs:
           disable-animations: true
           script: |
             bash scripts/android_emulator_conversion_test.sh
+            bash scripts/android_emulator_mp3_copy_test.sh
 
       - name: Generate and verify incremental update from 1.6.1
         run: |
