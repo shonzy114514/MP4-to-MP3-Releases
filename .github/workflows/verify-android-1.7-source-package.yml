@@ -1,0 +1,119 @@
+name: Verify Android 1.7 corresponding-source package
+
+on:
+  push:
+    branches: [feature/1.7-foundation]
+    paths:
+      - ".github/workflows/verify-android-1.7-source-package.yml"
+      - ".github/workflows/release-1.7.0.yml"
+      - "scripts/apply_android_17_update_dialog.py"
+      - "scripts/apply_android_17_vae_engine.py"
+      - "android/vae-engine/**"
+      - "LICENSE"
+      - "THIRD_PARTY_NOTICES.md"
+      - "THIRD_PARTY_LICENSES/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-1.7-source-package
+  cancel-in-progress: true
+
+jobs:
+  assemble-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and verify the published Android 1.6.1 source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p source project
+          gh release download v1.6.1 --repo shonzy114514/MP4-to-MP3-Releases --pattern "Video-Audio-Extractor-1.6.1-source.zip" --dir source
+          unzip -t source/Video-Audio-Extractor-1.6.1-source.zip
+          unzip -q source/Video-Audio-Extractor-1.6.1-source.zip -d project
+
+      - name: Apply Android 1.7 update dialog and VAE Engine overlays
+        run: |
+          set -euo pipefail
+          python3 scripts/apply_android_17_update_dialog.py project
+          mkdir -p project/app/src/main/java/com/shonzy/mp3converter
+          mkdir -p project/app/src/test/java/com/shonzy/mp3converter
+          cp android/vae-engine/VaeEngine.kt project/app/src/main/java/com/shonzy/mp3converter/VaeEngine.kt
+          cp android/vae-engine/VaeEnginePlannerTest.kt project/app/src/test/java/com/shonzy/mp3converter/VaeEnginePlannerTest.kt
+          python3 scripts/apply_android_17_vae_engine.py project
+          grep -q 'versionCode = 12' project/app/build.gradle.kts
+          grep -q 'versionName = "1.7.0"' project/app/build.gradle.kts
+          grep -q 'showBrandedUpdateDialog' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'VaeEngine(this@MainActivity)' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -Fq '网络连接提示：更新下载可能受到 VPN、代理或网络线路影响。若下载失败或速度异常，可尝试切换网络，或调整 VPN/代理设置后重试；关闭 VPN 并不保证一定能解决问题。' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+
+      - name: Copy project license and notice files
+        run: |
+          set -euo pipefail
+          cp LICENSE project/LICENSE
+          cp THIRD_PARTY_NOTICES.md project/THIRD_PARTY_NOTICES.md
+          mkdir -p project/THIRD_PARTY_LICENSES
+          cp -R THIRD_PARTY_LICENSES/. project/THIRD_PARTY_LICENSES/
+
+      - name: Fetch and verify exact Android LAME wrapper corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          COMMIT=9406e22a3fa7f19b6cd1af93030397287490bb13
+          REPO=https://github.com/reubennguyen224/Lame-Wrapper-Android.git
+          grep -Fq "com.github.reubennguyen224:Lame-Wrapper-Android:$COMMIT" project/app/build.gradle.kts
+          mkdir -p project/third_party android-lame-audit
+          git clone --no-checkout "$REPO" android-lame-audit/git
+          git -C android-lame-audit/git fetch --depth 1 origin "$COMMIT"
+          git -C android-lame-audit/git checkout --detach "$COMMIT"
+          test "$(git -C android-lame-audit/git rev-parse HEAD)" = "$COMMIT"
+          git -C android-lame-audit/git archive --format=zip --output="$GITHUB_WORKSPACE/project/third_party/Lame-Wrapper-Android-$COMMIT.zip" HEAD
+          unzip -t "project/third_party/Lame-Wrapper-Android-$COMMIT.zip"
+          unzip -q "project/third_party/Lame-Wrapper-Android-$COMMIT.zip" -d android-lame-audit/source
+          grep -Fq "either version 3 of the License, or (at your option) any later version" android-lame-audit/source/README.md
+          grep -Fq "GNU General Public License v3" android-lame-audit/source/androidlame/src/main/java/com/naman14/androidlame/AndroidLame.java
+          grep -Fq "LAME_MAJOR_VERSION      3" android-lame-audit/source/androidlame/src/main/jni/libmp3lame/version.h
+          grep -Fq "LAME_MINOR_VERSION    100" android-lame-audit/source/androidlame/src/main/jni/libmp3lame/version.h
+          grep -Fq "libmp3lame/mpglib_interface.c" android-lame-audit/source/androidlame/src/main/jni/Android.mk
+          grep -Fq "GNU Library General Public" android-lame-audit/source/androidlame/src/main/jni/libmp3lame/version.h
+          (
+            cd project/third_party
+            sha256sum "Lame-Wrapper-Android-$COMMIT.zip" > SHA256SUMS.txt
+            cat > PROVENANCE.md <<EOF
+          Repository: https://github.com/reubennguyen224/Lame-Wrapper-Android
+          Exact commit: $COMMIT
+          Wrapper license: GPL-3.0-or-later, as stated in README.md and AndroidLame.java.
+          Bundled encoder: LAME 3.100; its source files carry GNU Library GPL version 2-or-later notices.
+          Native build: Android.mk compiles the bundled LAME sources into libandroidlame.so.
+          This archive is the exact corresponding source for the pinned JitPack dependency.
+          EOF
+          )
+
+      - name: Assemble and inspect the Android 1.7 source package
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          (cd project && zip -qr ../release-assets/Video-Audio-Extractor-1.7.0-source.zip .)
+          unzip -t release-assets/Video-Audio-Extractor-1.7.0-source.zip
+          unzip -l release-assets/Video-Audio-Extractor-1.7.0-source.zip | grep -F "third_party/Lame-Wrapper-Android-9406e22a3fa7f19b6cd1af93030397287490bb13.zip"
+          unzip -l release-assets/Video-Audio-Extractor-1.7.0-source.zip | grep -F "third_party/SHA256SUMS.txt"
+          unzip -l release-assets/Video-Audio-Extractor-1.7.0-source.zip | grep -F "third_party/PROVENANCE.md"
+          unzip -l release-assets/Video-Audio-Extractor-1.7.0-source.zip | grep -F "app/src/main/java/com/shonzy/mp3converter/VaeEngine.kt"
+          unzip -l release-assets/Video-Audio-Extractor-1.7.0-source.zip | grep -F "THIRD_PARTY_LICENSES/LGPL-2.1.txt"
+          unzip -p release-assets/Video-Audio-Extractor-1.7.0-source.zip third_party/SHA256SUMS.txt | grep -F "Lame-Wrapper-Android-9406e22a3fa7f19b6cd1af93030397287490bb13.zip"
+          sha256sum release-assets/Video-Audio-Extractor-1.7.0-source.zip > release-assets/SHA256SUMS.txt
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Upload Android 1.7 source package candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-1.7-source-package-candidate
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 7
