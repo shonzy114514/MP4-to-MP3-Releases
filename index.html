@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101827">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2218%22 fill=%22%23d8e5f5%22/%3E%3Cpath d=%22M14 19h7l11 15 11-15h7v27h-7V30L32 44 21 30v16h-7z%22 fill=%22%2314243a%22/%3E%3C/svg%3E">
 <meta name="description" content="视频转音频：在浏览器本地提取视频音轨并转换为 MP3、WAV 或 FLAC，同时提供 Android 与 Windows 版本下载。">
 <meta property="og:title" content="视频转音频｜在线转换">
 <meta property="og:description" content="在线视频音轨提取工具，支持 MP3、WAV、FLAC，以及 Android、Windows 客户端。">
@@ -88,6 +89,38 @@ button:focus-visible,.link:focus-visible,a:focus-visible,input:focus-visible,sel
 .footer a:hover{text-decoration:underline}
 @media(max-width:920px){.hero-layout{grid-template-columns:1fr;gap:28px;padding-top:42px}.hero-copy{max-width:720px}.hero-description{max-width:620px}.card{max-width:760px;width:100%}}
 @media(max-width:650px){body{padding:15px 14px 32px}.site-header{align-items:flex-start;flex-direction:column;gap:13px}.site-nav{gap:17px;flex-wrap:wrap}.site-nav a{font-size:12px}.hero-layout{padding:34px 0 28px;gap:22px}.hero-copy h1{font-size:36px}.hero-description{font-size:14px}.card{padding:18px;border-radius:16px}.converter-heading{align-items:flex-start;flex-direction:column;gap:2px}.export-options{grid-template-columns:1fr 1fr}.export-options label:first-child{grid-column:1/-1}.platform-grid,.downloads-grid{grid-template-columns:1fr}.platforms{padding-top:30px}.section-heading{align-items:flex-start;flex-direction:column;gap:5px}.downloads{padding:17px}.actions button,.actions .link{flex:1}}
+
+/* Small-screen polish: preserve a roomy, touch-friendly converter without wasting the first viewport. */
+@media(max-width:420px){
+ body{padding:12px 12px 28px}
+ .site-header{gap:11px;padding-bottom:14px}
+ .brand-mark{width:38px;height:38px;border-radius:12px}
+ .brand-name{font-size:14px}
+ .brand-subtitle{font-size:9px}
+ .site-nav{width:100%;gap:15px}
+ .site-nav a{font-size:11px}
+ .hero-layout{padding:28px 0 24px;gap:18px}
+ .hero-copy h1{font-size:clamp(30px,8.5vw,35px)}
+ .hero-description{margin:14px 0 17px;font-size:13px;line-height:1.72}
+ .hero-tags{gap:7px;margin-bottom:19px}
+ .hero-tags span{padding:5px 9px;font-size:10px}
+ .hero-action{min-height:44px;padding:10px 13px;font-size:12px}
+ .card{padding:16px;border-radius:15px}
+ .converter-heading{margin-bottom:14px}
+ .converter-heading h2{font-size:18px}
+ .drop{padding:22px 12px;min-height:96px;display:flex;flex-direction:column;justify-content:center}
+ .drop strong{font-size:14px}
+ .drop span{font-size:11px}
+ .export-options{gap:8px;margin-top:15px}
+ .export-options label{font-size:10px}
+ .export-options select,.export-options input{min-height:44px;padding:9px 8px;font-size:12px}
+ .clip-note,.note{font-size:10px;line-height:1.65}
+ .file{font-size:12px}
+ .actions{gap:8px}
+ .actions button,.actions .link{min-height:44px;padding:10px 12px;font-size:12px}
+ .platform-card,.downloads{padding:16px}
+}
+
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
 </style>
 </head>
