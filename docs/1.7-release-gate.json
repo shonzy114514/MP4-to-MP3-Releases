@@ -10,7 +10,7 @@
     "web_real_large_file_workerfs_threshold_and_output_validation": "approved",
     "web_ffmpeg_0_13_0_package_pair_and_browser_regression": "approved",
     "web_custom_audio_only_build_and_codec_minimization": "approved",
-    "android_lame_wrapper_source_and_license_provenance": "pending_final_release_source_package_verification",
+    "android_lame_wrapper_source_and_license_provenance": "approved",
     "web_device_aware_workerfs_threshold_unit_and_browser_regression": "approved",
     "windows_vae_engine_probe_plan_execute_validate_recover_end_to_end": "approved",
     "android_vae_engine_adapter": "approved",
