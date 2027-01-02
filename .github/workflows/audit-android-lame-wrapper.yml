@@ -32,7 +32,7 @@ jobs:
           git -C audit/git fetch --depth 1 origin "$COMMIT"
           git -C audit/git checkout --detach "$COMMIT"
           test "$(git -C audit/git rev-parse HEAD)" = "$COMMIT"
-          git -C audit/git archive --format=zip --output="audit/Lame-Wrapper-Android-$COMMIT.zip" HEAD
+          git -C audit/git archive --format=zip --output="$GITHUB_WORKSPACE/audit/Lame-Wrapper-Android-$COMMIT.zip" HEAD
           unzip -t "audit/Lame-Wrapper-Android-$COMMIT.zip"
           mkdir -p audit/extracted
           unzip -q "audit/Lame-Wrapper-Android-$COMMIT.zip" -d audit/extracted
