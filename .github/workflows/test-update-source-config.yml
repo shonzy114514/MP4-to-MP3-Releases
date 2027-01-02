@@ -161,6 +161,7 @@ jobs:
           NODE_PATH=/tmp/website-e2e/node_modules \
           REQUIRE_VAE_PROBE="$REQUIRE_VAE_PROBE" \
           WEBSITE_FIXTURE=/tmp/website-fixture.mp4 \
+          WEBSITE_MP3_FIXTURE=/tmp/website-mp3-fixture.mp3 \
           WEBSITE_LARGE_FIXTURE=/tmp/website-large-fixture.mp4 \
           WEBSITE_BASE_URL=http://127.0.0.1:4173/ \
             node tests/website-audio-e2e.cjs
