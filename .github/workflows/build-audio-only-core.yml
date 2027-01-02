@@ -77,6 +77,28 @@ jobs:
           test -s "$RUNNER_TEMP/audio-core/build-audit/lame/lame-4.1.tar.gz"
           test -s "$RUNNER_TEMP/audio-core/build-audit/lame/COPYING"
 
+      - name: Prove LGPL relinkability with a modified LAME source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODIFIED="$RUNNER_TEMP/lame-modified"
+          mkdir -p "$MODIFIED"
+          tar -xzf "$UPSTREAM/lame-4.1.tar.gz" -C "$MODIFIED"
+          LAME_ROOT="$(find "$MODIFIED" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -n "$LAME_ROOT"
+          # Change a source comment without changing encoder behavior; the modified
+          # source archive must be accepted and linked by the same pinned toolchain.
+          printf '\\n/* VAE LGPL relinkability rebuild verification. */\\n' >> "$LAME_ROOT/libmp3lame/version.h"
+          tar -czf "$UPSTREAM/lame-4.1.tar.gz" -C "$MODIFIED" .
+          MODIFIED_SHA="$(sha256sum "$UPSTREAM/lame-4.1.tar.gz" | awk '{print $1}')"
+          sed -i "s/9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11/$MODIFIED_SHA/" "$UPSTREAM/Dockerfile.audio-only"
+          docker buildx build --progress=plain --file "$UPSTREAM/Dockerfile.audio-only" --target exportor --build-arg FFMPEG_ST=yes --output "type=local,dest=$RUNNER_TEMP/audio-core-relinked" "$UPSTREAM"
+          test -s "$RUNNER_TEMP/audio-core-relinked/esm/ffmpeg-core.js"
+          test -s "$RUNNER_TEMP/audio-core-relinked/esm/ffmpeg-core.wasm"
+          test -s "$RUNNER_TEMP/audio-core-relinked/build-audit/lame/COPYING"
+          echo "PASS: a modified LAME source archive was rebuilt and statically relinked into a fresh FFmpeg WASM core."
+          echo "Modified LAME source SHA-256: $MODIFIED_SHA"
+
       - name: Verify the built configuration excludes GPL and nonfree options
         shell: bash
         run: |
