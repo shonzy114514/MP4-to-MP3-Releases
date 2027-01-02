@@ -49,8 +49,12 @@ class NonSeekableFixtureProvider : ContentProvider() {
         val app = context ?: throw FileNotFoundException("Provider context unavailable")
         val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
         thread(name = "nonseekable-fixture-writer") {
-            ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { output ->
-                app.assets.open("nonseekable.mp4").use { input -> input.copyTo(output, 64 * 1024) }
+            try {
+                ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { output ->
+                    app.assets.open("nonseekable.mp4").use { input -> input.copyTo(output, 64 * 1024) }
+                }
+            } catch (_: java.io.IOException) {
+                // The reader can close the pipe as soon as EOF is consumed; EPIPE is harmless here.
             }
         }
         return readEnd
