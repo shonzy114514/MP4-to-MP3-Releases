@@ -2,8 +2,8 @@
 set -euo pipefail
 
 APK="${APK_PATH:-project/app/build/outputs/apk/debug/app-debug.apk}"
-FIXTURE="${ANDROID_MP3_FIXTURE:-android-stream-copy-fixture.mp3}"
-FIXTURE_NAME="android-stream-copy-fixture.mp3"
+FIXTURE="${ANDROID_MP3_FIXTURE:-android-mp3-audio-track-fixture.mp4}"
+FIXTURE_NAME="android-mp3-audio-track-fixture.mp4"
 REMOTE_DIR="/sdcard/Download"
 REMOTE_FIXTURE="$REMOTE_DIR/$FIXTURE_NAME"
 REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/android-stream-copy-fixture.mp3"
@@ -53,8 +53,8 @@ if ! adb shell pidof com.shonzy.mp3converter >/dev/null; then
   exit 1
 fi
 
-# The direct-copy path requires an untrimmed MP3. Verify the default start/end
-# controls before opening the SAF picker.
+# The direct-copy path is exercised with a video container carrying an MP3 audio track.
+# This keeps the fixture within the app video-only picker contract.
 dump_ui /sdcard/mp3-copy-settings.xml /tmp/mp3-copy-settings.xml
 grep -q '00:00:00' /tmp/mp3-copy-settings.xml
 tap_target /tmp/mp3-copy-settings.xml button 0
