@@ -42,7 +42,7 @@ jobs:
           grep -Fq "LAME_MAJOR_VERSION      3" audit/extracted/androidlame/src/main/jni/libmp3lame/version.h
           grep -Fq "LAME_MINOR_VERSION    100" audit/extracted/androidlame/src/main/jni/libmp3lame/version.h
           grep -Fq "libmp3lame/mpglib_interface.c" audit/extracted/androidlame/src/main/jni/Android.mk
-          grep -Fq "GNU Library General Public License" audit/extracted/androidlame/src/main/jni/libmp3lame/version.h
+          grep -Fq "GNU Library General Public" audit/extracted/androidlame/src/main/jni/libmp3lame/version.h
 
           sha256sum "audit/Lame-Wrapper-Android-$COMMIT.zip" > audit/SHA256SUMS.txt
           cat > audit/PROVENANCE.txt <<EOF
