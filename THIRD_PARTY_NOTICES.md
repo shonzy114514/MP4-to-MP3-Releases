@@ -112,3 +112,14 @@ Do not treat the separate candidate build as evidence that the current Windows a
 - Used only to regenerate the configure script from the pinned LAME 4.1 source tree, whose configure input requires Autoconf 2.73 or newer.
 - Exact GNU source archive: `autoconf-2.73.tar.gz`, SHA-256 `259ddfa3bddc799cfb81489cc0f17dfdf1bd6d1505dda53c0f45ff60d6a4f9a7`. The archive and its license materials are included in the corresponding-source package.
 - Autoconf is a build-time tool and is not linked into or shipped in the FFmpeg WebAssembly runtime. The Autoconf configure-script exception applies to eligible generated configure output; it is not a blanket exception for the Autoconf program itself. Preserve the exact source archive and license materials when redistributing the build-source bundle.
+
+
+## Codec patent and distribution-region review (open release gate)
+
+Open-source software licenses and corresponding-source packages do not grant standard-essential codec patent rights. The following public information confirms that this gate cannot be closed merely by checking GPL/LGPL notices:
+
+- **AAC:** Via Licensing Alliance's current AAC program says an AAC patent license is required for manufacturers or developers of end-user encoder and/or decoder products, and its program covers AAC-LC and additional AAC profiles. The 1.7 Android, Windows and Web conversion paths can encounter AAC input, so the product's exact role, distribution model and territories need a qualified patent review. See [Via LA AAC licensing program](https://www.via-la.com/licensing-programs/aac/) and [Via LA MPEG Audio program](https://www.via-la.com/licensing-programs/mpeg-audio/).
+- **MP3:** Fraunhofer IIS reported in May 2017 that the last core MP3 patents in the Fraunhofer/Technicolor licensing program had expired and that program had ended. The same notice cautions that implementation-specific patents or functional enhancements may remain. This is not a blanket worldwide patent-clearance opinion. See [Fraunhofer IIS: MP3 software, patents and licenses](https://www.audioblog.iis.fraunhofer.com/mp3-software-patents-licenses).
+- **AVC/H.264:** Via Licensing Alliance's AVC/H.264 portfolio page, updated November 1, 2026, describes coverage for products including personal-computer software and mobile devices. The current Windows Gyan FFmpeg package contains GPL-enabled video components even though the app's user-facing task is audio extraction; the exact shipped binary, enabled components and intended territories must be reviewed. See [Via LA AVC/H.264 licensing program](https://www.via-la.com/licensing-programs/avc-h-264/).
+
+These sources are issue-spotting evidence, not a determination that a particular license is required or that a particular distribution is cleared. Obtain a qualified, jurisdiction-specific review before publishing the 1.7 binaries. Keep this gate pending until the exact product/distribution scope and relevant territories are documented.
