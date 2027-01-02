@@ -23,6 +23,7 @@
 - 1.7 的 VAE Engine 和启动更新提示已有构建、单元测试和媒体 smoke-test 证据。
 - 当前应用构建仍使用 Gyan FFmpeg 9.1 Essentials GPLv3 binary；其完整对应源码和外部库源码分发包尚未完成。
 - 另一个 FFmpeg 9.1 + LAME 4.1 audio-only 候选正在验证，尚未集成进 Windows 应用。它不能被误认为当前应用已经切换到 LGPL 配置。
+- 当前 Windows build/publish workflow 没有 Authenticode 签名或签名验证步骤，也没有引用代码签名证书；因此不能把 1.7 Windows EXE/安装包标记为已签名。Windows 签名门禁仍待处理。
 
 ## 构建与验证
 
