@@ -273,6 +273,22 @@ else
   exit 1
 fi
 test -s /tmp/android-clip-output.mp3
+vae_logs="$(adb logcat -d -s MP4toMP3:D)"
+if ! printf '%s\n' "$vae_logs" | grep -q 'VAE source=content-uri'; then
+  echo "Expected Android VAE Engine to read the seekable SAF content URI directly." >&2
+  printf '%s\n' "$vae_logs"
+  exit 1
+fi
+if ! printf '%s\n' "$vae_logs" | grep -q 'VAE plan=NATIVE_DECODE_LAME'; then
+  echo "Expected AAC input to use native decode plus LAME encoding." >&2
+  printf '%s\n' "$vae_logs"
+  exit 1
+fi
+if ! printf '%s\n' "$vae_logs" | grep -q 'VAE validation passed'; then
+  echo "Expected VAE output validation to pass." >&2
+  printf '%s\n' "$vae_logs"
+  exit 1
+fi
 bytes="$(wc -c < /tmp/android-clip-output.mp3 | tr -d ' ')"
 echo "Encoder output retrieved: $REMOTE_OUTPUT ($bytes bytes)"
 python3 -c "import subprocess; d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/android-clip-output.mp3']).decode()); assert 1.5 <= d <= 2.8, f'Expected ~2s Android clip, got {d:.3f}s'; print(f'PASS: Android MediaExtractor/MediaCodec/LAME produced a {d:.2f}s MP3 clip from a real MP4 fixture.')"
@@ -282,4 +298,4 @@ if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then
 fi
 adb shell am force-stop com.shonzy.mp3converter
 adb uninstall com.shonzy.mp3converter
-echo "PASS: $APP_VERSION_LABEL launched, converted a real MP4 clip, and exited without a fatal runtime exception."
+echo "PASS: $APP_VERSION_LABEL used direct seekable-URI input, ran the VAE decode/encode plan, validated the MP3 output, and exited without a fatal runtime exception."
