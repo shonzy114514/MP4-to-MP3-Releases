@@ -29,13 +29,14 @@ new_worker = r'''        worker.execute {
             val engine = VaeEngine(this@MainActivity)
             try {
                 val metadata = queryVideoMetadata(uri)
-                logLine("Selected file metadata: name=\${metadata.first}, size=\${metadata.second ?: "unknown"}")
+                val sourceSizeLabel = metadata.second?.let { formatBytes(it) } ?: "unknown"
+                logLine("Selected file metadata: name=${metadata.first}, size=$sourceSizeLabel")
                 var probe = engine.probe(uri)
                 if (probe == null) {
                     val availableBytes = StatFs(cacheDir.absolutePath).availableBytes
                     val expectedBytes = metadata.second
                     if (expectedBytes != null && expectedBytes > availableBytes) {
-                        error("应用缓存空间不足，且文件提供方不支持直接读取。视频约 \${formatBytes(expectedBytes)}，可用空间 \${formatBytes(availableBytes)}。")
+                        error("应用缓存空间不足，且文件提供方不支持直接读取。视频约 ${formatBytes(expectedBytes)}，可用空间 ${formatBytes(availableBytes)}。")
                     }
                     val staged = File.createTempFile("video_source_", ".bin", cacheDir)
                     stagedInput = staged
@@ -49,8 +50,8 @@ new_worker = r'''        worker.execute {
                 }
                 val activeProbe = probe ?: error("无法读取视频音轨信息。")
                 val plan = engine.plan(activeProbe, clipSelection.startUs, clipSelection.endUs)
-                logLine("VAE plan=\${plan.decision.mode}; mime=\${activeProbe.mime}; durationUs=\${activeProbe.durationUs}; memoryClass=\${activeProbe.memoryClassMb}MB; cpuCores=\${activeProbe.cpuCores}; ioBuffer=\${plan.decision.bufferBytes}; reason=\${plan.decision.reason}")
-                android.util.Log.d("MP4toMP3", "VAE plan=\${plan.decision.mode}; mime=\${activeProbe.mime}; buffer=\${plan.decision.bufferBytes}")
+                logLine("VAE plan=${plan.decision.mode}; mime=${activeProbe.mime}; durationUs=${activeProbe.durationUs}; memoryClass=${activeProbe.memoryClassMb}MB; cpuCores=${activeProbe.cpuCores}; ioBuffer=${plan.decision.bufferBytes}; reason=${plan.decision.reason}")
+                android.util.Log.d("MP4toMP3", "VAE plan=${plan.decision.mode}; mime=${activeProbe.mime}; buffer=${plan.decision.bufferBytes}")
 
                 val base = (metadata.first ?: "audio")
                     .substringAfterLast('/')
@@ -59,7 +60,7 @@ new_worker = r'''        worker.execute {
                     .take(48)
                     .ifBlank { "audio" }
                 suggestedName = "$base.mp3"
-                outputFile = File(cacheDir, "converted_\${System.currentTimeMillis()}.mp3")
+                outputFile = File(cacheDir, "converted_${System.currentTimeMillis()}.mp3")
                 if (cancelRequested) throw InterruptedException("用户取消转换")
 
                 runOnUiThread {
@@ -85,7 +86,7 @@ new_worker = r'''        worker.execute {
                         runOnUiThread {
                             if (!isFinishing && !isDestroyed) {
                                 progress.progress = (safeFraction * 1000f).toInt()
-                                progressText.text = "\${(safeFraction * 100f).toInt()}%"
+                                progressText.text = "${(safeFraction * 100f).toInt()}%"
                             }
                         }
                     }
@@ -95,12 +96,12 @@ new_worker = r'''        worker.execute {
 
                 if (cancelRequested) throw InterruptedException("用户取消转换")
                 val validation = engine.validate(target, plan.decision.expectedDurationUs)
-                logLine("VAE validation passed; outputBytes=\${validation.bytes}; durationUs=\${validation.durationUs}")
+                logLine("VAE validation passed; outputBytes=${validation.bytes}; durationUs=${validation.durationUs}")
                 android.util.Log.d("MP4toMP3", "VAE validation passed")
                 stagedInput?.delete()
                 stagedInput = null
                 convertedFile = target
-                logLine("Native conversion completed; outputBytes=\${target.length()}")
+                logLine("Native conversion completed; outputBytes=${target.length()}")
                 runOnUiThread {
                     finishBusyState()
                     status.text = "转换成功，正在保存到下载目录…"
@@ -115,7 +116,7 @@ new_worker = r'''        worker.execute {
                     status.text = if (e is InterruptedException || cancelRequested) {
                         "已取消转换。"
                     } else {
-                        "处理失败：\${e.localizedMessage ?: e.javaClass.simpleName}。可导出诊断日志。"
+                        "处理失败：${e.localizedMessage ?: e.javaClass.simpleName}。可导出诊断日志。"
                     }
                 }
             } finally {
@@ -142,9 +143,9 @@ helper = r'''
                         copied += count
                         if (copied % (4L * 1024 * 1024) < buffer.size) {
                             val message = if (expectedBytes != null && expectedBytes > 0L) {
-                                "正在读取视频… \${formatBytes(copied)} / \${formatBytes(expectedBytes)}"
+                                "正在读取视频… ${formatBytes(copied)} / ${formatBytes(expectedBytes)}"
                             } else {
-                                "正在读取视频… \${formatBytes(copied)}"
+                                "正在读取视频… ${formatBytes(copied)}"
                             }
                             updateStatus(message, null)
                         }
