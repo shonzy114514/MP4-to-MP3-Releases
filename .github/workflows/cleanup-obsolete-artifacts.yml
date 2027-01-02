@@ -1,6 +1,9 @@
 name: Clean obsolete CI artifacts
 
 on:
+  push:
+    branches: [feature/1.7-foundation]
+    paths: [".github/workflows/cleanup-obsolete-artifacts.yml"]
   workflow_dispatch:
 
 permissions:
