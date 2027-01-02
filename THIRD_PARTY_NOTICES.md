@@ -7,7 +7,7 @@ This document describes the 1.7 feature-branch candidate. The published producti
 - Exact revision: 9406e22a3fa7f19b6cd1af93030397287490bb13
 - Maven coordinate: com.github.reubennguyen224:Lame-Wrapper-Android:9406e22a3fa7f19b6cd1af93030397287490bb13
 - License stated by the fork README: GNU GPL version 3 or (at your option) any later version.
-- The exact source archive is included in third_party/Lame-Wrapper-Android-9406e22a3fa7f19b6cd1af93030397287490bb13.zip in the corresponding-source package.
+- The 1.7 release workflow now fetches this exact commit and packages `third_party/Lame-Wrapper-Android-9406e22a3fa7f19b6cd1af93030397287490bb13.zip` with a SHA-256 manifest and provenance report. The final 1.7 source package still needs to be built and inspected before this gate is marked complete.
 
 The fork is based on https://github.com/naman14/TAndroidLame. The pinned upstream README at [revision 9406e22](https://github.com/reubennguyen224/Lame-Wrapper-Android/blob/9406e22a3fa7f19b6cd1af93030397287490bb13/README.md) states GPL version 3 or (at the user's option) any later version for the wrapper project. Its [Android.mk](https://github.com/reubennguyen224/Lame-Wrapper-Android/blob/9406e22a3fa7f19b6cd1af93030397287490bb13/androidlame/src/main/jni/Android.mk) compiles the bundled LAME C sources into the `androidlame` shared library. The pinned [version.h](https://github.com/reubennguyen224/Lame-Wrapper-Android/blob/9406e22a3fa7f19b6cd1af93030397287490bb13/androidlame/src/main/jni/libmp3lame/version.h) identifies the bundled encoder as LAME 3.100 and carries a GNU Library General Public License version 2-or-later notice. Preserve both the wrapper GPL notice and the individual LAME LGPL notices; the wrapper license does not erase file-level notices. The 1.7 Android release workflow starts from the published 1.6.1 source archive, whose release chain is built from the 1.5.1 source package derived from the native-engine source archive. Verify the exact wrapper archive is present in the final 1.7 source package before marking this gate complete.
 
@@ -21,7 +21,7 @@ The fork is based on https://github.com/naman14/TAndroidLame. The pinned upstrea
 The AndroidX dependencies retain their respective upstream licenses and notices.
 
 ## Corresponding source
-The release source archive contains the complete application project, local AAR dependency, this notice, license texts, and the exact pinned LAME wrapper source archive. Build instructions and pinned dependency coordinates are documented in README-1.5.0.md.
+The 1.7 release workflow is configured to package the complete application project, local AAR dependency, this notice, license texts, and the exact pinned LAME wrapper source archive. The source archive is fetched from the wrapper's immutable commit and accompanied by a SHA-256 manifest and provenance report. This packaging path has been added but the final 1.7 source artifact has not yet been built and inspected. Build instructions and pinned dependency coordinates are documented in README-1.5.0.md.
 
 This notice is informational and is not a substitute for reviewing upstream license files included in the source package.
 
@@ -73,7 +73,7 @@ The Web audio-only candidate links the official LAME 4.1 LGPL library statically
 
 #### Rebuild/relink procedure included with the candidate sources
 
-The candidate source archive is structured so the complete FFmpeg WebAssembly build can be recreated from local pinned source archives:
+The candidate source archive is structured so the complete FFmpeg WebAssembly build can be recreated from local pinned source archives. The modified-LAME rebuild/static relink test passed in [run 53229494345](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53229494345); the independent interpretation of the exact LGPL-2.0 Section 6 obligations remains pending:
 
 1. Extract `FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz`.
 2. Extract the included `ffmpeg-wasm-<commit>.tar.gz` into a clean build-context directory.
