@@ -278,7 +278,7 @@ if ! printf '%s\n' "$vae_logs" | grep -q 'VAE validation passed'; then
 fi
 bytes="$(wc -c < /tmp/android-clip-output.mp3 | tr -d ' ')"
 echo "Encoder output retrieved: $REMOTE_OUTPUT ($bytes bytes)"
-python3 -c "import subprocess; d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/android-clip-output.mp3']).decode()); assert 1.5 <= d <= 2.8, f'Expected ~2s Android clip, got {d:.3f}s'; print(f'PASS: Android MediaExtractor/MediaCodec/LAME produced a {d:.2f}s MP3 clip from fixture {__import__("os").path.basename("$FIXTURE")} .')"
+python3 -c "import subprocess; d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/android-clip-output.mp3']).decode()); assert 1.5 <= d <= 2.8, f'Expected ~2s Android clip, got {d:.3f}s'; print(f'PASS: Android MediaExtractor/MediaCodec/LAME produced a {d:.2f}s MP3 clip from the selected media fixture.')"
 if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then
   adb logcat -d -s AndroidRuntime:E
   exit 1
