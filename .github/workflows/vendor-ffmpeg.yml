@@ -142,4 +142,4 @@ jobs:
           name: ffmpeg-wasm-0.13.0-candidate-audit
           path: /tmp/FFmpeg-WASM-013-AUDIT.txt
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
