@@ -6,7 +6,7 @@ FIXTURE="${ANDROID_MP3_FIXTURE:-android-mp3-audio-track-fixture.mp4}"
 FIXTURE_NAME="android-mp3-audio-track-fixture.mp4"
 REMOTE_DIR="/sdcard/Download"
 REMOTE_FIXTURE="$REMOTE_DIR/$FIXTURE_NAME"
-REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/android-stream-copy-fixture.mp3"
+REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/${FIXTURE_NAME%.mp4}.mp3"
 ADB_BIN="$(command -v adb)"
 adb() { timeout 10s "$ADB_BIN" "$@"; }
 
