@@ -133,6 +133,14 @@ jobs:
             android-mp3-audio-track-fixture.mp4
           test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 android-mp3-audio-track-fixture.mp4)" = "mp3"
           ffprobe -v error -show_entries format=duration -of csv=p=0 android-mp3-audio-track-fixture.mp4
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i testsrc2=size=320x240:rate=24 \
+            -f lavfi -i sine=frequency=550:sample_rate=48000 \
+            -t 5 -map 0:v:0 -map 1:a:0 \
+            -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -c:a libopus \
+            android-webm-vp9-opus-fixture.webm
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 android-webm-vp9-opus-fixture.webm | grep -qx opus
+          ffprobe -v error -show_entries format=duration -of csv=p=0 android-webm-vp9-opus-fixture.webm
 
       - name: Enable KVM and report runner capacity
         run: |
@@ -165,5 +173,6 @@ jobs:
             bash scripts/android_emulator_update_dialog_test.sh v14
             bash scripts/android_emulator_conversion_test.sh
             ANDROID_CLIP_FIXTURE=android-mp3-audio-track-fixture.mp4 bash scripts/android_emulator_conversion_test.sh
+            ANDROID_CLIP_FIXTURE=android-webm-vp9-opus-fixture.webm bash scripts/android_emulator_conversion_test.sh
             bash scripts/android_emulator_mp3_copy_test.sh
             bash scripts/android_emulator_nonseekable_fallback_test.sh
