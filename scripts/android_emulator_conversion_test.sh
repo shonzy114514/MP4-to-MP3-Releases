@@ -253,19 +253,11 @@ if grep -qi 'text="Got it"\|content-desc="Got it"' /tmp/conversion-result-ui.xml
   sleep 2
   dump_ui /sdcard/conversion-result-ui-after-prompt.xml /tmp/conversion-result-ui.xml
 fi
-# The app writes the exported file to the public Downloads/MP4转MP3 folder.
-# Read that exact path from the visible conversion result instead of searching
-# app-private storage (the export is intentionally not stored there).
-# Locate the exported file by directory listing. Android's shell test can
-# mis-handle the non-ASCII folder name on some hosted emulator images.
-REMOTE_OUTPUT="$(adb shell find '/sdcard/Download/MP4转MP3' -maxdepth 1 -type f -name '*.mp3' -print 2>/dev/null | tr -d '\\r' | tail -n 1)"
-if [ -z "$REMOTE_OUTPUT" ]; then
-  echo "Android conversion result was shown, but no MP3 appeared in the export folder."
-  adb shell ls -la '/sdcard/Download/MP4转MP3' || true
-  cat /tmp/conversion-result-ui.xml
-  adb logcat -d -s AndroidRuntime:E
-  exit 1
-fi
+# Avoid passing a non-ASCII remote path through adb pull. Let Android's
+# shell expand the directory/file glob and copy the export to an ASCII path.
+# The test fixture is the only MP3-producing conversion in this fresh emulator.
+REMOTE_OUTPUT="/sdcard/vae-test-output.mp3"
+adb shell "set -- /sdcard/Download/*/*.mp3; [ -f \"\$1\" ] && cp \"\$1\" '$REMOTE_OUTPUT'"
 adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
 test -s /tmp/android-clip-output.mp3
 vae_logs="$(adb logcat -d -s MP4toMP3:D)"
