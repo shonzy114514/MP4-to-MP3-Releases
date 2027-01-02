@@ -1,6 +1,6 @@
-# Third-party notices — MP4 转 MP3 1.5.0
+# Third-party notices — Video Audio Extractor 1.7 candidate
 
-This release is distributed as a combined Android application under GNU GPL version 3. The complete license text is in LICENSE.
+This document describes the 1.7 feature-branch candidate. The published production releases remain Android 1.6.1 and Windows 1.6.1.2; the 1.7 candidate assets in this branch are not deployed. The Android application is distributed under GNU GPL version 3; the complete license text is in LICENSE. These notices identify dependencies and do not grant codec patent rights or constitute a legal opinion.
 
 ## LAME Android wrapper
 - Project: https://github.com/reubennguyen224/Lame-Wrapper-Android
@@ -27,19 +27,30 @@ This notice is informational and is not a substitute for reviewing upstream lice
 
 ## WebAssembly FFmpeg
 
-The web converter currently vendors:
-- `@ffmpeg/ffmpeg@0.12.10` — JavaScript wrapper, MIT license. The upstream MIT notice is included as `THIRD_PARTY_LICENSES/MIT-ffmpeg-wasm.txt`.
-- `@ffmpeg/core@0.12.6` — FFmpeg WebAssembly core. The npm package metadata declares MIT, but the inspected upstream `v0.12.10` Dockerfile (the tag whose core package version is 0.12.6) builds FFmpeg n5.1.4 with `--enable-gpl` and links x264/x265. The inspected recipe does not enable `--enable-nonfree` or FDK-AAC. Treat the effective FFmpeg core as GPL-enabled, not nonfree. The exact deployed binary provenance, corresponding source and external-library notices still require verification before the 1.7 distribution gate can be approved.
+### Published production site (main branch / 1.6.1 line)
 
-The inspected upstream build recipe is https://github.com/ffmpegwasm/ffmpeg.wasm/blob/v0.12.10/Dockerfile. It pins FFmpeg n5.1.4 and enables GPL components. The exact npm binary/source correspondence and all external-library source obligations remain to be verified; the `ffmpeg.wasm-core` archived script is not used as proof of the v0.12.10 package build.
+- The production main branch still vendors `@ffmpeg/ffmpeg@0.12.10` (MIT wrapper) and `@ffmpeg/core@0.12.6`.
+- The inspected upstream `ffmpeg.wasm` v0.12.10 Dockerfile builds FFmpeg n5.1.4 with `--enable-gpl` and links x264/x265. The inspected recipe does not enable `--enable-nonfree` or FDK-AAC. Treat this legacy core as GPL-enabled, not nonfree.
+- This legacy core is excluded from the 1.7 feature-branch vendor tree; the 1.7 candidate replaces it with the custom FFmpeg 9.1 audio-only core described below. The production website remains on the legacy core until a separately validated 1.7 deployment.
 
-The MIT, GPL-2.0, and LGPL-2.1 license texts are included in `THIRD_PARTY_LICENSES`. These notices do not grant codec patent rights and do not by themselves prove that a binary build is redistributable. See `docs/1.7-architecture-and-compliance.md` and `docs/1.7-release-gate.json`.
+### 1.7 feature-branch vendor
+
+- JavaScript wrapper: `@ffmpeg/ffmpeg@0.13.0`, whose exact npm package declares MIT. The exact wrapper package tarball and pinned ffmpeg.wasm build-glue source are included in the corresponding-source archive.
+- WebAssembly core: custom FFmpeg 9.1, official tag commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5`. The archived `ffmpeg-config.mak` and configure log show GPL, version-3 and nonfree options disabled; `libavdevice` and `libswscale` are disabled. The upstream `@ffmpeg/core@0.13.0` GPL-2.0-or-later binary is not shipped by this custom-core candidate.
+- External MP3 encoder: official LAME 4.1 source archive, pinned by SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`, statically linked. Its bundled `COPYING` file identifies the GNU Library General Public License Version 2 (June 1991), i.e. LGPL-2.0. Do not describe this particular LAME license as LGPL-2.1.
+- Outputs verified in the custom-core browser suite: MP3 via libmp3lame, WAV/PCM and FLAC. The candidate also verifies MP3 stream-copy when the input codec already matches and no clip range is requested.
+- Candidate file sizes: `ffmpeg-core.js` 216,582 bytes and `ffmpeg-core.wasm` 9,005,056 bytes. The currently published main-branch WASM core is 32,129,114 bytes. This is about a 72.0% reduction in the core WASM file only; it is not an installer/download-size comparison and does not establish a speed improvement.
+- Build, browser regression and corresponding-source archive: [run 53218252465](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53218252465), artifact [18432208576](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53218252465/artifacts/18432208576). The 20-second encoded H.264/AAC fixture was 161,538,352 bytes; the browser automatically used WORKERFS and produced a valid 20.00-second MP3. MP3/WAV/FLAC, MP3 stream-copy and invalid clip-range tests also passed.
+- The candidate is integrated into the 1.7 feature branch at commit [7246531](https://github.com/shonzy114514/MP4-to-MP3-Releases/commit/7246531c3003c3a49534f349aa60074ee49f2d21), but it is not deployed to production.
+
+The wrapper/core distinction matters: the MIT license applies to the JavaScript wrapper, not to the FFmpeg WebAssembly binary. The upstream v0.13.0 core is GPL-2.0-or-later, but this 1.7 candidate uses the separately built FFmpeg 9.1 core with GPL/version-3/nonfree disabled. The MIT, GPL-2.0 and LGPL license texts included in the source package do not grant codec patent rights. See `docs/1.7-architecture-and-compliance.md` and `docs/1.7-release-gate.json`.
 
 Upstream references:
 - https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.12.10
-- https://github.com/ffmpegwasm/ffmpeg.wasm-core/tree/n4.3.1-wasm
+- https://github.com/ffmpegwasm/ffmpeg.wasm/tree/v0.13.0
 - https://ffmpegwasm.netlify.app/docs/faq/
 - https://ffmpeg.org/legal.html
+- https://lame.sourceforge.io/
 
 ## LAME source provenance for 1.7
 
@@ -49,14 +60,14 @@ Upstream references:
 - The corresponding-source package must retain the exact wrapper source archive and the applicable LGPL text. This is the Android dependency; it is separate from the LAME 4.1 source used by the Web and Windows candidate builds.
 
 ### Web and Windows 1.7 candidate builds
-- Both candidate build pipelines use the official LAME 4.1 source release from the LAME SourceForge file area, pinned by SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`.
+- The Web candidate has built and integrated the official LAME 4.1 source release from the LAME SourceForge file area, pinned by SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`. The Windows candidate uses the same pinned source, but still needs a runner-backed build and media validation.
 - The official LAME project identifies LAME as LGPL-licensed. The exact source archive and its `COPYING` file are included in each candidate corresponding-source bundle.
 - The candidate build disables LAME's optional mpg123 decoder because FFmpeg performs input decoding; only the MP3 encoder library is required.
-- These are candidate build inputs only. They have not replaced the production Web or Windows binaries until their full build, conversion tests, source-bundle checks and release-gate review pass.
+- The Web candidate is present only in the 1.7 feature branch; it has not replaced the production website. The Windows candidate is not yet integrated into the Windows application.
 
 ### LAME 4.1 static-link review required
 
-The Web audio-only candidate links the official LAME 4.1 LGPL library statically into the FFmpeg WebAssembly core. The candidate source archive now includes the pinned FFmpeg source, pinned ffmpeg.wasm build-glue source, official LAME source archive and extracted source/COPYING, Dockerfile, build workflow, exact FFmpeg configure logs/configuration, wrapper package, project license and third-party notices. The build pipeline also verifies the source archive entries and SHA-256 manifest before integration. These materials are intended to let a recipient rebuild the core after modifying LAME, but the practical relink procedure and the exact LGPLv2.1 Section 6 requirements still need independent review and a reproducible modified-LAME rebuild test. Do not treat the source archive alone as legal approval.
+The Web audio-only candidate links the official LAME 4.1 LGPL library statically into the FFmpeg WebAssembly core. The candidate source archive now includes the pinned FFmpeg source, pinned ffmpeg.wasm build-glue source, official LAME source archive and extracted source/COPYING, Dockerfile, build workflow, exact FFmpeg configure logs/configuration, wrapper package, project license and third-party notices. The build pipeline also verifies the source archive entries and SHA-256 manifest before integration. These materials are intended to let a recipient rebuild the core after modifying LAME, but the practical relink procedure and the exact LGPLv2.0 Section 6 requirements still need independent review and a reproducible modified-LAME rebuild test. Do not treat the source archive alone as legal approval.
 
 
 
@@ -75,24 +86,12 @@ The exact source commits, Dockerfile, workflow, configuration logs and notices a
 
 The first fully passing Web audio-only candidate run is [53216640712](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712), artifact [18432761376](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712/artifacts/18432761376). It built FFmpeg 9.1 with GPL/version-3/nonfree disabled, disabled unused libavdevice/libswscale, passed browser MP3/WAV/FLAC conversion, MP3 direct stream-copy, invalid clip rejection and the 134,217,729-byte automatic WORKERFS fixture. This candidate has not been deployed to the production website. A follow-up workflow change in commit [d5c68ae](https://github.com/shonzy114514/MP4-to-MP3-Releases/commit/d5c68aeaafb42cb04ec31def9c5b8988e07f1f00) makes the build use local pinned source archives, validates the extracted corresponding-source package and is designed to integrate the validated wrapper/core into the 1.7 feature branch. That follow-up run has not yet completed.
 
-## Web 1.7 audio-only FFmpeg candidate
+## Web 1.7 audio-only core — verified candidate archive (2027-01-02)
 
-- Build glue: ffmpeg.wasm v0.13.0 source commit `446408e`; the vendored JavaScript wrapper package `@ffmpeg/ffmpeg@0.13.0` declares MIT.
-- FFmpeg: official FFmpeg 9.1 tag commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5`; the candidate configure checks passed with GPL, version-3 and nonfree disabled.
-- External encoder: official LAME 4.1 source archive, SHA-256 `9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11`; LAME identifies the project as LGPL-licensed.
-- Enabled outputs: MP3 via libmp3lame, WAV/PCM and FLAC; the candidate enables common audio decoders and selected audio/container demuxers, while disabling libavdevice and libswscale.
-- Browser evidence: run [53216640712](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712) passed MP3/WAV/FLAC, MP3 stream-copy, invalid-range rejection and a size-padded 134,217,729-byte MP4 fixture with a large `free` box automatically mounted through WORKERFS; this validates the threshold path but not a 128 MiB encoded media payload.
-- Candidate artifact: [FFmpeg-WASM-audio-only-candidate, artifact 18432761376](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53216640712/artifacts/18432761376). This is a CI artifact, not a production deployment or release.
-- The current production site on `main` still serves the older 0.12.6 core until the feature branch integration and production deployment are separately validated.
+The complete custom FFmpeg 9.1 audio-only candidate workflow passed in run [53218252465](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53218252465). All 18 job steps passed, including pinned source acquisition, custom core build, GPL/version-3/nonfree configuration checks, browser MP3/WAV/FLAC conversion, MP3 stream-copy, invalid clip-range rejection, the encoded large-media WORKERFS regression, corresponding-source assembly, checksum validation and feature-branch integration.
 
+The workflow artifact `FFmpeg-WASM-audio-only-candidate` (artifact ID 18432208576; artifact ZIP digest `sha256:a8b80c819ba0c6fee0685e952e49d98b7843195b8026cc13ce155ed069f18a6d`) was downloaded and inspected. The outer `SHA256SUMS.txt` validates the core JS, core WASM and nested corresponding-source archive. The nested archive contains the exact ffmpeg.wasm build-glue source commit `446408e72652486ca7f759ee777440e93cc81d40`, FFmpeg 9.1 source commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5`, official LAME 4.1 source archive, wrapper npm tarball, Dockerfile, workflow, build logs, configuration files, project license and third-party notices. The nested FFmpeg and LAME source hashes were independently recomputed and matched the build report.
 
-The E2E workflows now add a separate synthetic but fully encoded 20-second MP4 fixture (65 Mbps CBR H.264 video plus two AAC tracks). The fixture was locally measured at 161,539,831 bytes and 20.000 seconds. The upstream 0.13.0 wrapper/core audit [53217625088](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53217625088) passed this encoded fixture, automatically using WORKERFS and producing a valid 20.00-second MP3. The custom FFmpeg 9.1 core also passed the same 161,538,352-byte/20-second fixture in run [53217576484](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53217576484), automatically using WORKERFS and producing a valid 20.00-second MP3. That run failed only in source assembly because the ffmpeg.wasm build-glue archive was omitted; commit [a829f4b](https://github.com/shonzy114514/MP4-to-MP3-Releases/commit/a829f4b2d66b1d2e9e9785c9b06964539e14bdfa) adds it, and run [53217948535](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53217948535) is pending to validate the complete source bundle and integrate the core. Do not describe the earlier padded fixture as a full large-media throughput benchmark.
+Candidate output sizes: `ffmpeg-core.js` 216,582 bytes; `ffmpeg-core.wasm` 9,005,056 bytes. Compared with the 32,129,114-byte legacy WASM core on main, the candidate core file is about 72.0% smaller. This comparison covers the WASM core file only, not the complete website or end-user download size, and it does not demonstrate faster conversion.
 
-
-## Web 1.7 custom audio-only core — verified candidate archive (2027-01-02)
-
-The complete custom FFmpeg 9.1 audio-only candidate workflow passed in run [53218252465](https://github.com/shonzy114514/MP4-to-MP3-Releases/actions/runs/53218252465). All 18 job steps passed, including pinned source acquisition, custom core build, GPL/version-3/nonfree configuration checks, MP3/WAV/FLAC browser conversion, MP3 stream-copy, encoded large-media WORKERFS conversion, corresponding-source assembly, checksum validation and integration into the feature/1.7-foundation branch.
-
-The workflow artifact FFmpeg-WASM-audio-only-candidate (artifact ID 18432208576, artifact digest sha256:a8b80c819ba0c6fee0685e952e49d98b7843195b8026cc13ce155ed069f18a6d) was downloaded and inspected. The outer SHA256SUMS.txt validates the core JS, core WASM and nested corresponding-source archive. The nested source archive contains the exact ffmpeg.wasm build-glue source commit 446408e72652486ca7f759ee777440e93cc81d40, FFmpeg 9.1 source commit 74e4393595cf2b5857f0da925c4e0dd74ea306e5, official LAME 4.1 source archive, wrapper npm tarball, Dockerfile, workflow, build logs, config files, project license and third-party notices. The nested FFmpeg and LAME source archive hashes were independently recomputed and matched BUILD-INFO.txt; LAME SHA-256 is 9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11.
-
-Candidate output sizes: ffmpeg-core.js 216,582 bytes; ffmpeg-core.wasm 9,005,056 bytes. These are candidate core file sizes, not an installer-size or end-user download-size comparison. The build and source-bundle checks do not approve the LAME LGPLv2.1 static-link relinkability question; a modified-LAME rebuild/relink test and legal review remain pending. The candidate is integrated only into the 1.7 feature branch, not deployed to the production website.
+The source-bundle contents and checksum gate is approved. The LAME 4.1 `COPYING` file is LGPL-2.0 (GNU Library General Public License Version 2, June 1991), not LGPL-2.1. Static-link relinkability, a modified-LAME rebuild test and independent legal review remain pending. The candidate is integrated into the 1.7 feature branch only; it is not production deployed.
