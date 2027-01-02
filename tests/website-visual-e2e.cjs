@@ -71,7 +71,7 @@ const path = require('node:path');
     await page.screenshot({ path: path.join(outputDir, 'website-mobile.png'), fullPage: true });
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const reducedMotion = await page.evaluate(() => getComputedStyle(document.querySelector('.hero-action')).transitionDuration);
+    const reducedMotion = await page.evaluate(() => getComputedStyle(document.querySelector('.actions button')).transitionDuration);
     if (reducedMotion !== '0s') throw new Error('Reduced-motion preference is not respected: ' + reducedMotion);
 
     console.log('PASS: rendered desktop/mobile layouts, product sections, touch targets, network guidance and reduced-motion behavior.');
