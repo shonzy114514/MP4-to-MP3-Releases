@@ -116,22 +116,28 @@ internal class VaeEngine(private val context: Context) {
         ): Long {
             var copied = 0L
             val buffer = ByteArray(64 * 1024)
-            java.io.BufferedInputStream(input, buffer.size).use { source ->
-                BufferedOutputStream(FileOutputStream(destination), buffer.size).use { output ->
-                    while (true) {
-                        waitIfPaused()
-                        if (isCancelled()) throw InterruptedException("用户取消转换")
-                        val count = source.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
-                        copied += count
-                        onBytesCopied(copied)
+            try {
+                java.io.BufferedInputStream(input, buffer.size).use { source ->
+                    BufferedOutputStream(FileOutputStream(destination), buffer.size).use { output ->
+                        while (true) {
+                            waitIfPaused()
+                            if (isCancelled()) throw InterruptedException("用户取消转换")
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            copied += count
+                            onBytesCopied(copied)
+                        }
+                        output.flush()
                     }
-                    output.flush()
                 }
+                require(copied > 0L) { "所选文件为空，未读取到视频数据。" }
+                return copied
+            } catch (error: Throwable) {
+                // Never leave a truncated cache file that could be mistaken for a staged input.
+                destination.delete()
+                throw error
             }
-            require(copied > 0L) { "所选文件为空，未读取到视频数据。" }
-            return copied
         }
     }
 
