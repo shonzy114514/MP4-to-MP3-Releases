@@ -45,14 +45,17 @@ elif selector == "wait":
         print("Android system ANR Wait control not found.", file=sys.stderr)
 elif selector == "gotit":
     nodes = [n for n in all_nodes if (n.attrib.get("text", "").strip().lower() == "got it" or n.attrib.get("content-desc", "").strip().lower() == "got it")]
-elif selector == "fixture":
+elif selector == "fixture" or selector.startswith("fixture:"):
     # In the Android 15 grid picker, the preview icon is a separate clickable
-    # overlay. Resolve the filename to its containing item_root card instead
-    # of accidentally selecting that preview control.
+    # overlay. Resolve the requested filename to its containing item_root card
+    # instead of accidentally selecting that preview control.
+    fixture_name = selector.split(":", 1)[1].strip().casefold() if ":" in selector else "android-clip-fixture.mp4"
+    if not fixture_name:
+        raise SystemExit("fixture selector requires a non-empty filename")
     nodes = []
     seen = set()
     for label in all_nodes:
-        if label.attrib.get("text", "").strip().lower() != "android-clip-fixture.mp4":
+        if label.attrib.get("text", "").strip().casefold() != fixture_name:
             continue
         candidate = parents.get(label)
         item_root = None
