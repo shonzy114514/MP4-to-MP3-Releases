@@ -95,7 +95,7 @@ jobs:
           test -n "$LAME_ROOT"
           # Change a source comment without changing encoder behavior; the modified
           # source archive must be accepted and linked by the same pinned toolchain.
-          printf '\\n/* VAE LGPL relinkability rebuild verification. */\\n' >> "$LAME_ROOT/libmp3lame/version.h"
+          printf '\n/* VAE LGPL relinkability rebuild verification. */\n' >> "$LAME_ROOT/libmp3lame/version.h"
           tar -czf "$UPSTREAM/lame-4.1.tar.gz" -C "$MODIFIED" .
           MODIFIED_SHA="$(sha256sum "$UPSTREAM/lame-4.1.tar.gz" | awk '{print $1}')"
           sed -i "s/9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11/$MODIFIED_SHA/" "$UPSTREAM/Dockerfile.audio-only"
