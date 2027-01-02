@@ -4,6 +4,9 @@ on:
     branches: [feature/1.7-foundation, main]
     paths:
       - "scripts/apply_android_17_update_dialog.py"
+      - "scripts/apply_android_17_vae_engine.py"
+      - "scripts/android_emulator_conversion_test.sh"
+      - "android/vae-engine/**"
       - "scripts/android_emulator_update_dialog_test.sh"
       - "scripts/android_emulator_ui_tap.py"
       - "scripts/write_android_test_update_source.py"
@@ -51,12 +54,24 @@ jobs:
           grep -Fq '网络连接提示：更新下载可能受到 VPN、代理或网络线路影响。若下载失败或速度异常，可尝试切换网络，或调整 VPN/代理设置后重试；关闭 VPN 并不保证一定能解决问题。' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
           python3 scripts/write_android_test_update_source.py v13
 
+      - name: Stage Android VAE Engine source and planner tests
+        run: |
+          mkdir -p project/app/src/main/java/com/shonzy/mp3converter
+          mkdir -p project/app/src/test/java/com/shonzy/mp3converter
+          cp android/vae-engine/VaeEngine.kt project/app/src/main/java/com/shonzy/mp3converter/VaeEngine.kt
+          cp android/vae-engine/VaeEnginePlannerTest.kt project/app/src/test/java/com/shonzy/mp3converter/VaeEnginePlannerTest.kt
+          python3 scripts/apply_android_17_vae_engine.py project
+          grep -q 'VaeEngine(this@MainActivity)' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'setDataSource(this@MainActivity, source.uri, null)' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'DIRECT_MP3_COPY' project/app/src/main/java/com/shonzy/mp3converter/VaeEngine.kt
       - name: Capture patched Android source for VAE Engine audit
         run: |
           mkdir -p android-source-audit/patched
           cp project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt android-source-audit/patched/MainActivity-1.7.0.kt
           cp project/app/build.gradle.kts android-source-audit/patched/build.gradle-1.7.0.kts
           cp project/app/src/main/AndroidManifest.xml android-source-audit/patched/AndroidManifest-1.7.0.xml
+          cp project/app/src/main/java/com/shonzy/mp3converter/VaeEngine.kt android-source-audit/patched/VaeEngine-1.7.0.kt
+          cp project/app/src/test/java/com/shonzy/mp3converter/VaeEnginePlannerTest.kt android-source-audit/patched/VaeEnginePlannerTest.kt
 
       - name: Upload Android source audit snapshot
         uses: actions/upload-artifact@v4
@@ -81,6 +96,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
+      - name: Run Android VAE planner unit tests
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
 
       - name: Build Android 1.7.0 debug APK
         working-directory: project
