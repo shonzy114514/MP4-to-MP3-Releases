@@ -47,4 +47,4 @@ jobs:
           name: website-rendered-layouts
           path: /tmp/website-visual-output/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 2
