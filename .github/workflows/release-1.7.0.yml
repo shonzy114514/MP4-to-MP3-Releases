@@ -57,7 +57,8 @@ jobs:
           python3 -m json.tool project/app/src/main/assets/update-sources.json >/dev/null
           cp LICENSE project/LICENSE
           cp THIRD_PARTY_NOTICES.md project/THIRD_PARTY_NOTICES.md
-          cp -R THIRD_PARTY_LICENSES project/THIRD_PARTY_LICENSES
+          mkdir -p project/THIRD_PARTY_LICENSES
+          cp -R THIRD_PARTY_LICENSES/. project/THIRD_PARTY_LICENSES/
 
       - name: Fetch and verify exact Android LAME wrapper corresponding source
         shell: bash
