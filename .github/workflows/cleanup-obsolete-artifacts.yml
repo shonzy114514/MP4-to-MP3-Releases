@@ -1,0 +1,41 @@
+name: Audit obsolete CI artifacts (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Report historical artifact candidates without deleting anything
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner, repo, per_page: 100 }
+            );
+            const names = new Set([
+              "incremental-update-build-test",
+              "Android-1.6-update-routing-debug-verification",
+              "MP4转MP3-1.4.0-测试版-APK",
+              "MP4-to-MP3-v1.4.2-release-candidate",
+              "MP4-to-MP3-1.5.0-debug",
+              "github-pages",
+              "ffmpeg-wasm-0.13.0-candidate-audit",
+              "android-1.7-source-audit-snapshot",
+              "website-rendered-layouts"
+            ]);
+            const candidates = artifacts.filter(a => !a.expired && names.has(a.name));
+            for (const artifact of candidates) {
+              core.info(`Historical candidate only: ${artifact.name}; id=${artifact.id}; bytes=${artifact.size_in_bytes}; created=${artifact.created_at}`);
+            }
+            core.info(`Scanned ${artifacts.length} artifacts; listed ${candidates.length} historical candidate(s).`);
+            core.info("READ-ONLY: no artifact was deleted, changed, or expired.");

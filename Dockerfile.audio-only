@@ -1,0 +1,134 @@
+# syntax=docker/dockerfile:1.10
+
+# This file is copied into the pinned ffmpeg.wasm source tree by the
+# build-audio-only-core workflow. Keep every source and toolchain input pinned.
+FROM emscripten/emsdk:6.0.10@sha256:e077d54e2b8970575ebc4f185ac1de0b95c05f2b266134d4ba27449af7aebf65 AS emsdk-base
+
+ARG EXTRA_CFLAGS
+ARG EXTRA_LDFLAGS
+ARG FFMPEG_ST=yes
+ENV FFMPEG_ST=${FFMPEG_ST}
+ENV INSTALL_DIR=/opt
+ENV CFLAGS="-I$INSTALL_DIR/include $EXTRA_CFLAGS"
+ENV CXXFLAGS="$CFLAGS"
+ENV LDFLAGS="-L$INSTALL_DIR/lib $CFLAGS $EXTRA_LDFLAGS"
+ENV EM_PKG_CONFIG_PATH=$INSTALL_DIR/lib/pkgconfig:/emsdk/upstream/emscripten/system/lib/pkgconfig
+ENV EM_TOOLCHAIN_FILE=$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake
+ENV PKG_CONFIG_PATH=$EM_PKG_CONFIG_PATH
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends build-essential m4 perl pkg-config autoconf automake libtool ca-certificates git curl && \
+    rm -rf /var/lib/apt/lists/*
+
+# Use the official LAME source release, not an unverified repackaged fork.
+# SourceForge publishes this exact archive's SHA-256 on the release download page.
+FROM emsdk-base AS lame-builder
+COPY autoconf-2.73.tar.gz /tmp/autoconf-2.73.tar.gz
+RUN echo "259ddfa3bddc799cfb81489cc0f17dfdf1bd6d1505dda53c0f45ff60d6a4f9a7  /tmp/autoconf-2.73.tar.gz" | sha256sum -c -
+RUN mkdir -p /tmp/autoconf-2.73 && \
+    tar -xzf /tmp/autoconf-2.73.tar.gz --strip-components=1 -C /tmp/autoconf-2.73 && \
+    cd /tmp/autoconf-2.73 && \
+    ./configure --prefix=/opt/autoconf-2.73 && \
+    make -j"$(nproc)" && \
+    make install && \
+    /opt/autoconf-2.73/bin/autoconf --version | head -n 1 | grep -F "2.73"
+ENV PATH="/opt/autoconf-2.73/bin:${PATH}"
+COPY lame-4.1.tar.gz /tmp/lame-4.1.tar.gz
+RUN echo "9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11  /tmp/lame-4.1.tar.gz" | sha256sum -c -
+WORKDIR /src
+RUN mkdir -p /src && tar -xzf /tmp/lame-4.1.tar.gz --strip-components=1 -C /src
+# The official LAME 4.1 source release may provide Autoconf inputs without an
+# executable generated configure script. Recreate it from the pinned source
+# instead of relying on a host-installed or unpinned binary.
+RUN set -eux; \
+    if [ ! -f /src/configure ]; then \
+      if [ -f /src/configure.ac ] || [ -f /src/configure.in ]; then \
+        (cd /src && autoreconf -fi); \
+      else \
+        CONFIGURE_INPUT="$(find /src -maxdepth 4 -type f \( -name configure.ac -o -name configure.in \) -print -quit)"; \
+        if [ -z "$CONFIGURE_INPUT" ]; then \
+          echo "LAME source archive contains no configure, configure.ac, or configure.in." >&2; \
+          find /src -maxdepth 2 -type f -print | sort | head -n 80; \
+          exit 1; \
+        fi; \
+        LAME_ROOT="$(dirname "$CONFIGURE_INPUT")"; \
+        cp -a "$LAME_ROOT"/. /src/; \
+        (cd /src && autoreconf -fi); \
+      fi; \
+    fi; \
+    test -f /src/configure; \
+    chmod +x /src/configure
+COPY build/lame.sh /src/build.sh
+# FFmpeg performs all input decoding; the LAME library is needed only as an
+# MP3 encoder, so disable LAME's optional mpg123-based decoder dependency.
+RUN sed -i '/--disable-frontend/a\  --disable-decoder' /src/build.sh && \
+    bash -x /src/build.sh && \
+    mkdir -p /opt/share/licenses/lame && \
+    cp /tmp/lame-4.1.tar.gz /opt/share/licenses/lame/ && \
+    test -f /src/COPYING && cp /src/COPYING /opt/share/licenses/lame/COPYING && \
+    if [ -f /src/LICENSE ]; then cp /src/LICENSE /opt/share/licenses/lame/LICENSE; fi && \
+    mkdir -p /opt/share/licenses/build-tools/autoconf && \
+    cp /tmp/autoconf-2.73.tar.gz /opt/share/licenses/build-tools/autoconf/ && \
+    cp /tmp/autoconf-2.73/COPYING /opt/share/licenses/build-tools/autoconf/COPYING
+
+# FFmpeg 9.1 is built without GPL, LGPLv3-only, and nonfree components.
+# Only selected audio decoders and MP3/WAV/FLAC output encoders are enabled.
+FROM emsdk-base AS ffmpeg-base
+COPY ffmpeg-9.1-source.tar.gz /tmp/ffmpeg-9.1-source.tar.gz
+RUN mkdir -p /src && tar -xzf /tmp/ffmpeg-9.1-source.tar.gz --strip-components=1 -C /src
+WORKDIR /src
+COPY --from=lame-builder /opt /opt
+
+FROM ffmpeg-base AS ffmpeg-builder
+COPY build/ffmpeg.sh /src/build.sh
+RUN bash -x /src/build.sh \
+    --disable-everything \
+    --disable-gpl \
+    --disable-version3 \
+    --disable-nonfree \
+    --enable-small \
+    --disable-avdevice \
+    --disable-swscale \
+    --enable-protocol=file,pipe \
+    --enable-demuxer=mov,matroska,avi,webm,mpegts,mpeg,flv,asf,ogg,wav,mp3,aac,flac,ac3,ape,amr,rm,caf,aiff,au,mxf,nut,wtv,gxf \
+    --enable-parsers \
+    --enable-decoder=aac,aac_fixed,aac_latm,ac3,ac3_fixed,eac3,alac,ape,flac,mp1,mp2,mp3,mp3float,opus,vorbis,pcm_alaw,pcm_mulaw,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f64le,wmav1,wmav2,wmalossless,wmapro,dca,amrnb,amrwb,adpcm_ima_wav,adpcm_ms,adpcm_yamaha,g722,g726,g726le,g723_1,gsm,gsm_ms,speex,tta,wavpack,truehd,mlp \
+    --enable-encoder=libmp3lame,pcm_s16le,flac \
+    --enable-muxer=mp3,wav,flac \
+    --enable-filter=aresample,atrim,asetpts,aformat,anull \
+    --enable-libmp3lame
+
+# Reuse the pinned upstream ffmpeg.wasm bindings and patches. The upstream
+# timeout patch was authored against an earlier FFmpeg include list; FFmpeg
+# 9.1 renamed libavutil/libm.h to libavutil/mathematics.h. Normalize that one
+# patch context before applying the unchanged functional patch series.
+FROM ffmpeg-builder AS ffmpeg-wasm-builder
+COPY patches/ffmpeg /patches
+RUN sed -i 's@#include "libavutil/libm.h"@#include "libavutil/mathematics.h"@' /patches/0003-fftools-stop-ffmpeg-after-Module.timeout.patch && \
+    git apply /patches/*.patch
+COPY src/green /src/src/green
+COPY src/bind /src/src/bind
+COPY build/ffmpeg-wasm.sh /src/build.sh
+# The upstream wasm linker script unconditionally links libavdevice and
+# libswscale. They are deliberately disabled in this audio-only build, so
+# remove only those stale link flags while preserving the upstream patch set.
+RUN sed -i \
+      -e '/^[[:space:]]*-Llibavdevice[[:space:]]*$/d' \
+      -e '/^[[:space:]]*-Llibswscale[[:space:]]*$/d' \
+      -e '/^[[:space:]]*-lavdevice[[:space:]]*$/d' \
+      -e '/^[[:space:]]*-lswscale[[:space:]]*$/d' \
+      /src/build.sh
+ENV FFMPEG_LIBS="-lmp3lame"
+RUN mkdir -p /src/dist/esm && \
+    bash -x /src/build.sh ${FFMPEG_LIBS} -sEXPORT_ES6 -o dist/esm/ffmpeg-core.js && \
+    echo '{"type":"module"}' > dist/esm/package.json
+
+FROM scratch AS exportor
+COPY --from=ffmpeg-wasm-builder /src/dist/ /
+COPY --from=ffmpeg-builder /src/ffbuild/config.log /build-audit/ffmpeg-config.log
+COPY --from=ffmpeg-builder /src/ffbuild/config.mak /build-audit/ffmpeg-config.mak
+COPY --from=ffmpeg-builder /src/config.h /build-audit/ffmpeg-config.h
+COPY --from=ffmpeg-builder /src/COPYING.LGPLv2.1 /build-audit/FFmpeg-COPYING.LGPLv2.1
+COPY --from=ffmpeg-builder /src/COPYING.GPLv2 /build-audit/FFmpeg-COPYING.GPLv2
+COPY --from=lame-builder /opt/share/licenses/lame /build-audit/lame
+COPY --from=lame-builder /opt/share/licenses/build-tools /build-audit/build-tools

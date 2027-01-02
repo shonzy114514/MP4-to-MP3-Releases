@@ -4,9 +4,11 @@ set -euo pipefail
 APK="${APK_PATH:-project/app/build/outputs/apk/debug/app-debug.apk}"
 SKIP_APK_INSTALL="${SKIP_APK_INSTALL:-false}"
 APP_VERSION_LABEL="${APP_VERSION_LABEL:-Android debug APK}"
-FIXTURE="android-clip-fixture.mp4"
+FIXTURE="${ANDROID_CLIP_FIXTURE:-android-clip-fixture.mp4}"
+FIXTURE_NAME="$(basename "$FIXTURE")"
+OUTPUT_NAME="${FIXTURE_NAME%.*}.mp3"
 REMOTE_DIR="/sdcard/Movies"
-REMOTE_FIXTURE="$REMOTE_DIR/android-clip-fixture.mp4"
+REMOTE_FIXTURE="$REMOTE_DIR/$FIXTURE_NAME"
 ADB_BIN="$(command -v adb)"
 adb() {
   timeout 8s "$ADB_BIN" "$@"
@@ -84,7 +86,7 @@ fi
 
 push_fixture_to() {
   local directory="$1"
-  local target="$directory/android-clip-fixture.mp4"
+  local target="$directory/$FIXTURE_NAME"
   for attempt in $(seq 1 5); do
     if ! timeout 8s adb wait-for-device; then
       adb kill-server >/dev/null 2>&1 || true
@@ -112,6 +114,7 @@ if ! push_fixture_to /sdcard/Download; then
   push_fixture_to /sdcard/Movies
 fi
 adb shell ls -l "$REMOTE_FIXTURE"
+adb logcat -c
 # Avoid kicking off a full media-library scan on the API 28 emulator; the Storage Access Framework can browse Movies directly.
 adb shell monkey -p com.shonzy.mp3converter 1
 sleep 5
@@ -164,7 +167,7 @@ tap_target /tmp/clip-ready-ui.xml button 0
 sleep 4
 dump_ui /sdcard/picker-ui.xml /tmp/picker-ui.xml
 
-if grep -q 'android-clip-fixture.mp4' /tmp/picker-ui.xml; then
+if grep -Fq "$FIXTURE_NAME" /tmp/picker-ui.xml; then
   cp /tmp/picker-ui.xml /tmp/picker-movies-ui.xml
 else
   # On Android 15 the SAF picker opens in Recent and hides Movies behind Show roots.
@@ -250,36 +253,36 @@ if grep -qi 'text="Got it"\|content-desc="Got it"' /tmp/conversion-result-ui.xml
   sleep 2
   dump_ui /sdcard/conversion-result-ui-after-prompt.xml /tmp/conversion-result-ui.xml
 fi
-# The app writes the exported file to the public Downloads/MP4转MP3 folder.
-# Read that exact path from the visible conversion result instead of searching
-# app-private storage (the export is intentionally not stored there).
-REMOTE_OUTPUT="/sdcard/Download/MP4转MP3/android-clip-fixture.mp3"
-for _ in $(seq 1 10); do
-  if adb shell test -s "$REMOTE_OUTPUT"; then break; fi
-  sleep 1
-done
-if ! adb shell test -s "$REMOTE_OUTPUT"; then
-  REMOTE_OUTPUT="$(adb shell find /sdcard/Download -type f -iname 'android-clip-fixture.mp3' 2>/dev/null | head -n 1 | tr -d '\\r')"
-fi
-if [ -n "$REMOTE_OUTPUT" ] && adb shell test -s "$REMOTE_OUTPUT"; then
-  adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
-else
-  echo "Android conversion result was shown, but the exported MP3 could not be read from Downloads."
-  adb shell ls -la "/sdcard/Download/MP4转MP3" || true
-  adb shell find /sdcard/Download -maxdepth 4 -type f -iname '*.mp3' -print || true
-  cat /tmp/conversion-result-ui.xml
-  adb logcat -d -s AndroidRuntime:E
-  echo "Android conversion output file was not accessible at the app-reported Downloads path." >&2
+# Avoid passing a non-ASCII remote path through adb pull. Let Android's
+# shell expand the directory/file glob and copy the export to an ASCII path.
+# The test fixture is the only MP3-producing conversion in this fresh emulator.
+REMOTE_OUTPUT="/sdcard/vae-test-output.mp3"
+adb shell "set -- /sdcard/Download/*/*.mp3; [ -f \"\$1\" ] && cp \"\$1\" '$REMOTE_OUTPUT'"
+adb pull "$REMOTE_OUTPUT" /tmp/android-clip-output.mp3
+test -s /tmp/android-clip-output.mp3
+vae_logs="$(adb logcat -d -s MP4toMP3:D)"
+if ! printf '%s\n' "$vae_logs" | grep -q 'VAE source=content-uri'; then
+  echo "Expected Android VAE Engine to read the seekable SAF content URI directly." >&2
+  printf '%s\n' "$vae_logs"
   exit 1
 fi
-test -s /tmp/android-clip-output.mp3
+if ! printf '%s\n' "$vae_logs" | grep -q 'VAE plan=NATIVE_DECODE_LAME'; then
+  echo "Expected the selected audio input to use native decode plus LAME encoding." >&2
+  printf '%s\n' "$vae_logs"
+  exit 1
+fi
+if ! printf '%s\n' "$vae_logs" | grep -q 'VAE validation passed'; then
+  echo "Expected VAE output validation to pass." >&2
+  printf '%s\n' "$vae_logs"
+  exit 1
+fi
 bytes="$(wc -c < /tmp/android-clip-output.mp3 | tr -d ' ')"
 echo "Encoder output retrieved: $REMOTE_OUTPUT ($bytes bytes)"
-python3 -c "import subprocess; d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/android-clip-output.mp3']).decode()); assert 1.5 <= d <= 2.8, f'Expected ~2s Android clip, got {d:.3f}s'; print(f'PASS: Android MediaExtractor/MediaCodec/LAME produced a {d:.2f}s MP3 clip from a real MP4 fixture.')"
+python3 -c "import subprocess; d=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','/tmp/android-clip-output.mp3']).decode()); assert 1.5 <= d <= 2.8, f'Expected ~2s Android clip, got {d:.3f}s'; print(f'PASS: Android MediaExtractor/MediaCodec/LAME produced a {d:.2f}s MP3 clip from the selected media fixture.')"
 if adb logcat -d -s AndroidRuntime:E | grep -q 'FATAL EXCEPTION'; then
   adb logcat -d -s AndroidRuntime:E
   exit 1
 fi
 adb shell am force-stop com.shonzy.mp3converter
 adb uninstall com.shonzy.mp3converter
-echo "PASS: $APP_VERSION_LABEL launched, converted a real MP4 clip, and exited without a fatal runtime exception."
+echo "PASS: $APP_VERSION_LABEL used direct seekable-URI input, ran the VAE decode/encode plan, validated the MP3 output, and exited without a fatal runtime exception."

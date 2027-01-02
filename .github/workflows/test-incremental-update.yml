@@ -198,4 +198,4 @@ jobs:
           name: incremental-update-build-test
           path: test-output/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1

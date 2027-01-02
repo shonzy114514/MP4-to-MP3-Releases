@@ -11,7 +11,19 @@ root = ET.parse(path).getroot()
 all_nodes = list(root.iter("node"))
 parents = {child: parent for parent in root.iter() for child in parent}
 
-if selector == "edit":
+if selector.startswith("text:"):
+    target = selector[5:].strip().casefold()
+    nodes = [
+        n for n in all_nodes
+        if n.attrib.get("text", "").strip().casefold() == target
+        or n.attrib.get("content-desc", "").strip().casefold() == target
+    ]
+    if not nodes:
+        print(f"Exact UI text not found: {target}", file=sys.stderr)
+        for n in all_nodes:
+            if n.attrib.get("text") or n.attrib.get("content-desc"):
+                print(repr(n.attrib.get("text", "")), repr(n.attrib.get("content-desc", "")), n.attrib.get("class", ""), n.attrib.get("bounds", ""), file=sys.stderr)
+elif selector == "edit":
     nodes = [n for n in all_nodes if "edittext" in n.attrib.get("class", "").lower()]
     if not nodes:
         print("UI nodes:", file=sys.stderr)
@@ -33,14 +45,17 @@ elif selector == "wait":
         print("Android system ANR Wait control not found.", file=sys.stderr)
 elif selector == "gotit":
     nodes = [n for n in all_nodes if (n.attrib.get("text", "").strip().lower() == "got it" or n.attrib.get("content-desc", "").strip().lower() == "got it")]
-elif selector == "fixture":
+elif selector == "fixture" or selector.startswith("fixture:"):
     # In the Android 15 grid picker, the preview icon is a separate clickable
-    # overlay. Resolve the filename to its containing item_root card instead
-    # of accidentally selecting that preview control.
+    # overlay. Resolve the requested filename to its containing item_root card
+    # instead of accidentally selecting that preview control.
+    fixture_name = selector.split(":", 1)[1].strip().casefold() if ":" in selector else "android-clip-fixture.mp4"
+    if not fixture_name:
+        raise SystemExit("fixture selector requires a non-empty filename")
     nodes = []
     seen = set()
     for label in all_nodes:
-        if label.attrib.get("text", "").strip().lower() != "android-clip-fixture.mp4":
+        if label.attrib.get("text", "").strip().casefold() != fixture_name:
             continue
         candidate = parents.get(label)
         item_root = None

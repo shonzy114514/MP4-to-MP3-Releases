@@ -1,0 +1,13 @@
+{
+  "versionCode": 13,
+  "versionName": "1.7.1-test",
+  "releaseName": "Video Audio Extractor Android 1.7.1 UI test",
+  "changelog": [
+    "测试品牌化更新弹窗。",
+    "验证稍后提醒与按版本号抑制提醒。"
+  ],
+  "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/android-update-dialog-test",
+  "apkUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/latest",
+  "apkSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "patches": []
+}

@@ -1,0 +1,323 @@
+name: Build and publish Android 1.7.0
+
+on:
+  workflow_run:
+    workflows: ["Verify Android 1.7 update dialog and conversion"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: android-1.7.0-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the exact tested source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Download and extract the published Android 1.6.1 source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p source project
+          gh release download v1.6.1 --repo shonzy114514/MP4-to-MP3-Releases --pattern "Video-Audio-Extractor-1.6.1-source.zip" --dir source
+          unzip -t source/Video-Audio-Extractor-1.6.1-source.zip
+          unzip -q source/Video-Audio-Extractor-1.6.1-source.zip -d project
+
+      - name: Apply and validate Android 1.7.0 overlay
+        run: |
+          python3 scripts/apply_android_17_update_dialog.py project
+          mkdir -p project/app/src/main/java/com/shonzy/mp3converter project/app/src/test/java/com/shonzy/mp3converter
+          cp android/vae-engine/VaeEngine.kt project/app/src/main/java/com/shonzy/mp3converter/VaeEngine.kt
+          cp android/vae-engine/VaeEnginePlannerTest.kt project/app/src/test/java/com/shonzy/mp3converter/VaeEnginePlannerTest.kt
+          python3 scripts/apply_android_17_vae_engine.py project
+          grep -q 'versionCode = 12' project/app/build.gradle.kts
+          grep -q 'versionName = "1.7.0"' project/app/build.gradle.kts
+          grep -q 'showBrandedUpdateDialog' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'ignoredVersionCode' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q '不再提醒此版本' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q '稍后提醒' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'VaeEngine(this@MainActivity)' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'setDataSource(this@MainActivity, source.uri, null)' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q 'DIRECT_MP3_COPY' project/app/src/main/java/com/shonzy/mp3converter/VaeEngine.kt
+          grep -q '立即更新' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          grep -q '网络连接提示：更新下载可能受到 VPN、代理或网络线路影响。' project/app/src/main/java/com/shonzy/mp3converter/MainActivity.kt
+          test -s project/app/src/main/assets/update-sources.json
+          python3 -m json.tool project/app/src/main/assets/update-sources.json >/dev/null
+          cp LICENSE project/LICENSE
+          cp THIRD_PARTY_NOTICES.md project/THIRD_PARTY_NOTICES.md
+          mkdir -p project/THIRD_PARTY_LICENSES
+          cp -R THIRD_PARTY_LICENSES/. project/THIRD_PARTY_LICENSES/
+
+      - name: Fetch and verify exact Android LAME wrapper corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          COMMIT=9406e22a3fa7f19b6cd1af93030397287490bb13
+          REPO=https://github.com/reubennguyen224/Lame-Wrapper-Android.git
+          grep -Fq "com.github.reubennguyen224:Lame-Wrapper-Android:$COMMIT" project/app/build.gradle.kts
+          mkdir -p project/third_party android-lame-audit
+          git clone --no-checkout "$REPO" android-lame-audit/git
+          git -C android-lame-audit/git fetch --depth 1 origin "$COMMIT"
+          git -C android-lame-audit/git checkout --detach "$COMMIT"
+          test "$(git -C android-lame-audit/git rev-parse HEAD)" = "$COMMIT"
+          git -C android-lame-audit/git archive --format=zip --output="$GITHUB_WORKSPACE/project/third_party/Lame-Wrapper-Android-$COMMIT.zip" HEAD
+          unzip -t "project/third_party/Lame-Wrapper-Android-$COMMIT.zip"
+          unzip -q "project/third_party/Lame-Wrapper-Android-$COMMIT.zip" -d android-lame-audit/source
+          grep -Fq "either version 3 of the License, or (at your option) any later version" android-lame-audit/source/README.md
+          grep -Fq "GNU General Public License v3" android-lame-audit/source/androidlame/src/main/java/com/naman14/androidlame/AndroidLame.java
+          grep -Fq "LAME_MAJOR_VERSION      3" android-lame-audit/source/androidlame/src/main/jni/libmp3lame/version.h
+          grep -Fq "LAME_MINOR_VERSION    100" android-lame-audit/source/androidlame/src/main/jni/libmp3lame/version.h
+          grep -Fq "libmp3lame/mpglib_interface.c" android-lame-audit/source/androidlame/src/main/jni/Android.mk
+          grep -Fq "GNU Library General Public" android-lame-audit/source/androidlame/src/main/jni/libmp3lame/version.h
+          (
+            cd project/third_party
+            sha256sum "Lame-Wrapper-Android-$COMMIT.zip" > SHA256SUMS.txt
+            cat > PROVENANCE.md <<EOF
+          Repository: https://github.com/reubennguyen224/Lame-Wrapper-Android
+          Exact commit: $COMMIT
+          Wrapper license: GPL-3.0-or-later, as stated in README.md and AndroidLame.java.
+          Bundled encoder: LAME 3.100; its source files carry GNU Library GPL version 2-or-later notices.
+          Native build: Android.mk compiles the bundled LAME sources into libandroidlame.so.
+          This archive is the exact corresponding source for the pinned JitPack dependency.
+          EOF
+          )
+          test -s "project/third_party/Lame-Wrapper-Android-$COMMIT.zip"
+          test -s project/third_party/SHA256SUMS.txt
+          test -s project/third_party/PROVENANCE.md
+
+      - name: Verify 1.7 distribution audit gate
+        run: python3 scripts/verify_1_7_release_gate.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Run Android VAE planner unit tests
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+
+      - name: Prepare the established Android signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Missing ANDROID_KEYSTORE_BASE64" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "::error::Missing ANDROID_KEYSTORE_PASSWORD" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "::error::Missing ANDROID_KEY_ALIAS" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "::error::Missing ANDROID_KEY_PASSWORD" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > project/release.keystore
+          test -s project/release.keystore
+          {
+            echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/project/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed production APK
+        working-directory: project
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify package, version and continuity of signing certificate
+        run: |
+          APK=project/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          CERT="$( "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest/{print tolower($2); exit}' | tr -d ':')"
+          EXPECTED="7a8d097e4b17ebe15598baaa2d496742cd0e074bbe9d4b49d88e99b61c65f932"
+          test "$CERT" = "$EXPECTED" || (echo "::error::Signing certificate mismatch: $CERT" && exit 1)
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.shonzy.mp3converter' versionCode='12' versionName='1.7.0'"
+          mkdir -p release-assets delta-input
+          cp "$APK" release-assets/Video-Audio-Extractor-1.7.0.apk
+          sha256sum release-assets/Video-Audio-Extractor-1.7.0.apk
+
+      - name: Prepare a real MP4 fixture for the signed production APK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i testsrc2=size=320x240:rate=24 \
+            -f lavfi -i sine=frequency=440:sample_rate=44100 \
+            -t 8 -map 0:v:0 -map 1:a:0 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart \
+            android-clip-fixture.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 android-clip-fixture.mp4
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i sine=frequency=660:sample_rate=44100 \
+            -t 5 -c:a libmp3lame -q:a 2 android-stream-copy-fixture.mp3
+          ffprobe -v error -show_entries format=duration -of csv=p=0 android-stream-copy-fixture.mp3
+
+      - name: Enable KVM for production APK emulator regression
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          nproc
+          free -h
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "::error::KVM is unavailable; refusing to run the production APK emulator test in software-only mode."
+            exit 1
+          fi
+
+      - name: Install and convert with the signed production APK
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_PATH: release-assets/Video-Audio-Extractor-1.7.0.apk
+          APP_VERSION_LABEL: Android 1.7.0 signed production APK
+        with:
+          api-level: 35
+          emulator-boot-timeout: 600
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -memory 8192 -cores 4 -camera-back none
+          disable-linux-hw-accel: false
+          disable-animations: true
+          script: |
+            bash scripts/android_emulator_conversion_test.sh
+            bash scripts/android_emulator_mp3_copy_test.sh
+
+      - name: Generate and verify incremental update from 1.6.1
+        run: |
+          curl --fail --location --retry 3 https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.6.1/Video-Audio-Extractor-1.6.1.apk -o delta-input/Video-Audio-Extractor-1.6.1.apk
+          curl --fail --location --retry 3 https://github.com/cundong/SmartAppUpdates/releases/download/v2.0.0/smartappupdates-2.0.0-cli-linux-x86_64.jar -o delta-input/smartappupdates-2.0.0-cli.jar
+          echo "5d03c99b25eb62ff5c350f8a67ca2960dc8793967f80611b6fa7a5e8f9d446b0  delta-input/smartappupdates-2.0.0-cli.jar" | sha256sum --check
+          java -jar delta-input/smartappupdates-2.0.0-cli.jar diff delta-input/Video-Audio-Extractor-1.6.1.apk release-assets/Video-Audio-Extractor-1.7.0.apk release-assets/v1.6.1-to-v1.7.0.patch
+          java -jar delta-input/smartappupdates-2.0.0-cli.jar patch delta-input/Video-Audio-Extractor-1.6.1.apk delta-input/rebuilt-1.7.0.apk release-assets/v1.6.1-to-v1.7.0.patch
+          cmp release-assets/Video-Audio-Extractor-1.7.0.apk delta-input/rebuilt-1.7.0.apk
+          sha256sum release-assets/v1.6.1-to-v1.7.0.patch
+
+      - name: Package reproducible source and notices
+        run: |
+          cp README.md project/README.md
+          cp LICENSE release-assets/LICENSE
+          cp THIRD_PARTY_NOTICES.md release-assets/THIRD_PARTY_NOTICES.md
+          cp scripts/apply_android_17_update_dialog.py release-assets/apply_android_17_update_dialog.py
+          cp scripts/apply_android_17_vae_engine.py release-assets/apply_android_17_vae_engine.py
+          cp -R THIRD_PARTY_LICENSES release-assets/THIRD_PARTY_LICENSES
+          (
+            cd project
+            zip -qr ../release-assets/Video-Audio-Extractor-1.7.0-source.zip . -x 'app/build/*' '*/build/*' '.gradle/*' '*/.gradle/*' '.kotlin/*' '*/.kotlin/*' 'release.keystore'
+          )
+          (
+            cd release-assets
+            zip -qr THIRD_PARTY_LICENSES.zip THIRD_PARTY_LICENSES
+          )
+          unzip -t release-assets/Video-Audio-Extractor-1.7.0-source.zip
+          unzip -t release-assets/THIRD_PARTY_LICENSES.zip
+          unzip -l release-assets/Video-Audio-Extractor-1.7.0-source.zip | grep -F "third_party/Lame-Wrapper-Android-9406e22a3fa7f19b6cd1af93030397287490bb13.zip"
+          unzip -p release-assets/Video-Audio-Extractor-1.7.0-source.zip third_party/SHA256SUMS.txt | grep -F "Lame-Wrapper-Android-9406e22a3fa7f19b6cd1af93030397287490bb13.zip"
+          sha256sum release-assets/Video-Audio-Extractor-1.7.0-source.zip release-assets/THIRD_PARTY_LICENSES.zip
+
+      - name: Generate and validate Android 1.7.0 update metadata
+        run: |
+          cat > release-assets/latest-template.json <<'JSON'
+          {
+            "versionCode": 12,
+            "versionName": "1.7.0",
+            "releaseName": "视频音频提取器 1.7.0",
+            "changelog": [
+              "更新弹窗采用产品自有界面，提供立即更新、稍后提醒和按版本关闭提醒。",
+              "按版本号保存提醒抑制设置；更高版本仍会重新提示。",
+              "更新界面补充 VPN、代理与网络线路提示。",
+              "保留可信更新源、SHA-256 校验、差分更新与完整 APK 回退。",
+              "Android VAE Engine 对可直接访问的文件使用内容 URI 流式读取，避免常规输入文件的全量缓存复制。",
+              "无剪辑 MP3 音轨优先直接复制；其他编码使用原生解码与 LAME 编码，并验证输出音轨。"
+            ],
+            "releaseUrl": "https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/tag/v1.7.0"
+          }
+          JSON
+          python3 scripts/create_update_metadata.py \
+            --template release-assets/latest-template.json \
+            --target-apk release-assets/Video-Audio-Extractor-1.7.0.apk \
+            --apk-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.7.0/Video-Audio-Extractor-1.7.0.apk \
+            --patch release-assets/v1.6.1-to-v1.7.0.patch \
+            --patch-url https://github.com/shonzy114514/MP4-to-MP3-Releases/releases/download/v1.7.0/v1.6.1-to-v1.7.0.patch \
+            --old-apk delta-input/Video-Audio-Extractor-1.6.1.apk \
+            --from-version-code 11 \
+            --output release-assets/latest.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          d=json.loads(Path("release-assets/latest.json").read_text())
+          h=lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          assert d["versionCode"] == 12 and d["versionName"] == "1.7.0"
+          assert d["apkSha256"] == h("release-assets/Video-Audio-Extractor-1.7.0.apk")
+          p=d["patches"][0]
+          assert p["fromVersionCode"] == 11 and p["toVersionCode"] == 12
+          assert p["patchSha256"] == h("release-assets/v1.6.1-to-v1.7.0.patch")
+          assert p["oldApkSha256"] == h("delta-input/Video-Audio-Extractor-1.6.1.apk")
+          assert p["targetApkSha256"] == d["apkSha256"]
+          print("APK, delta patch, source and update metadata validated.")
+          PY
+          rm release-assets/latest-template.json
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f project/release.keystore
+
+      - name: Upload validated release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-1.7.0-signed-release-candidate
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Android 1.7.0 GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.7.0
+          name: 视频音频提取器 1.7.0
+          generate_release_notes: true
+          files: |
+            release-assets/Video-Audio-Extractor-1.7.0.apk
+            release-assets/v1.6.1-to-v1.7.0.patch
+            release-assets/latest.json
+            release-assets/Video-Audio-Extractor-1.7.0-source.zip
+            release-assets/apply_android_17_update_dialog.py
+            release-assets/apply_android_17_vae_engine.py
+            release-assets/THIRD_PARTY_LICENSES.zip
+            release-assets/LICENSE
+            release-assets/THIRD_PARTY_NOTICES.md
+
+      - name: Publish update manifest to repository root
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout main
+          cp release-assets/latest.json latest.json
+          git add latest.json
+          if git diff --cached --quiet; then
+            echo "latest.json is already current."
+          else
+            git commit -m "Publish Android 1.7.0 update metadata"
+            git push origin HEAD:main
+          fi

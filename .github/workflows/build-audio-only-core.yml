@@ -1,0 +1,309 @@
+name: Build and validate audio-only FFmpeg WASM core
+
+on:
+  push:
+    branches: [feature/1.7-foundation]
+    paths:
+      - "Dockerfile.audio-only"
+      - ".github/workflows/build-audio-only-core.yml"
+      - "index.html"
+      - "audio-conversion.js"
+      - "tests/website-audio-e2e.cjs"
+      - "tests/website-audio-conversion.test.mjs"
+      - "THIRD_PARTY_NOTICES.md"
+      - "LICENSE"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: audio-only-ffmpeg-wasm-core
+  cancel-in-progress: false
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run VAE planning and output-validation unit tests
+        run: node --test tests/website-audio-conversion.test.mjs
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Check out pinned ffmpeg.wasm and local source archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          UPSTREAM="$RUNNER_TEMP/ffmpeg-wasm"
+          FFMPEG_COMMIT="74e4393595cf2b5857f0da925c4e0dd74ea306e5"
+          LAME_SHA256="9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11"
+          LAME_URL="https://downloads.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz"
+          AUTOCONF_SHA256="259ddfa3bddc799cfb81489cc0f17dfdf1bd6d1505dda53c0f45ff60d6a4f9a7"
+          AUTOCONF_URL="https://ftpmirror.gnu.org/autoconf/autoconf-2.73.tar.gz"
+          git clone --filter=blob:none https://github.com/ffmpegwasm/ffmpeg.wasm.git "$UPSTREAM"
+          git -C "$UPSTREAM" checkout --detach 446408e
+          test "$(git -C "$UPSTREAM" rev-parse HEAD)" = "$(git -C "$UPSTREAM" rev-parse 446408e)"
+          git clone --filter=blob:none https://github.com/FFmpeg/FFmpeg.git "$RUNNER_TEMP/ffmpeg-source"
+          git -C "$RUNNER_TEMP/ffmpeg-source" checkout --detach "$FFMPEG_COMMIT"
+          test "$(git -C "$RUNNER_TEMP/ffmpeg-source" rev-parse HEAD)" = "$FFMPEG_COMMIT"
+          git -C "$RUNNER_TEMP/ffmpeg-source" archive --format=tar.gz --prefix="ffmpeg-$FFMPEG_COMMIT/" HEAD > "$UPSTREAM/ffmpeg-9.1-source.tar.gz"
+          curl --fail --location --retry 3 --retry-delay 2 --max-time 180 "$LAME_URL" -o "$UPSTREAM/lame-4.1.tar.gz"
+          printf '%s  %s\n' "$LAME_SHA256" "$UPSTREAM/lame-4.1.tar.gz" | sha256sum -c -
+          curl --fail --location --retry 3 --retry-delay 2 --max-time 180 "$AUTOCONF_URL" -o "$UPSTREAM/autoconf-2.73.tar.gz"
+          printf '%s  %s\n' "$AUTOCONF_SHA256" "$UPSTREAM/autoconf-2.73.tar.gz" | sha256sum -c -
+          cp Dockerfile.audio-only "$UPSTREAM/Dockerfile.audio-only"
+          echo "UPSTREAM=$UPSTREAM" >> "$GITHUB_ENV"
+          echo "FFMPEG_COMMIT=$FFMPEG_COMMIT" >> "$GITHUB_ENV"
+          echo "LAME_SHA256=$LAME_SHA256" >> "$GITHUB_ENV"
+          echo "AUTOCONF_SHA256=$AUTOCONF_SHA256" >> "$GITHUB_ENV"
+
+      - name: Build pinned audio-only core
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker buildx build \
+            --progress=plain \
+            --file "$UPSTREAM/Dockerfile.audio-only" \
+            --target exportor \
+            --build-arg FFMPEG_ST=yes \
+            --output "type=local,dest=$RUNNER_TEMP/audio-core" \
+            "$UPSTREAM"
+          test -s "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.js"
+          test -s "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.wasm"
+          test -s "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.mak"
+          test -s "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.log"
+          test -s "$RUNNER_TEMP/audio-core/build-audit/lame/lame-4.1.tar.gz"
+          test -s "$RUNNER_TEMP/audio-core/build-audit/lame/COPYING"
+          test -s "$RUNNER_TEMP/audio-core/build-audit/build-tools/autoconf/autoconf-2.73.tar.gz"
+          test -s "$RUNNER_TEMP/audio-core/build-audit/build-tools/autoconf/COPYING"
+
+      - name: Prove LGPL relinkability with a modified LAME source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODIFIED="$RUNNER_TEMP/lame-modified"
+          mkdir -p "$MODIFIED"
+          tar -xzf "$UPSTREAM/lame-4.1.tar.gz" -C "$MODIFIED"
+          LAME_ROOT="$(find "$MODIFIED" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -n "$LAME_ROOT"
+          # Change a source comment without changing encoder behavior; the modified
+          # source archive must be accepted and linked by the same pinned toolchain.
+          printf '\n/* VAE LGPL relinkability rebuild verification. */\n' >> "$LAME_ROOT/libmp3lame/version.h"
+          tar -czf "$UPSTREAM/lame-4.1.tar.gz" -C "$MODIFIED" .
+          MODIFIED_SHA="$(sha256sum "$UPSTREAM/lame-4.1.tar.gz" | awk '{print $1}')"
+          sed -i "s/9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11/$MODIFIED_SHA/" "$UPSTREAM/Dockerfile.audio-only"
+          docker buildx build --progress=plain --file "$UPSTREAM/Dockerfile.audio-only" --target exportor --build-arg FFMPEG_ST=yes --output "type=local,dest=$RUNNER_TEMP/audio-core-relinked" "$UPSTREAM"
+          test -s "$RUNNER_TEMP/audio-core-relinked/esm/ffmpeg-core.js"
+          test -s "$RUNNER_TEMP/audio-core-relinked/esm/ffmpeg-core.wasm"
+          test -s "$RUNNER_TEMP/audio-core-relinked/build-audit/lame/COPYING"
+          echo "PASS: a modified LAME source archive was rebuilt and statically relinked into a fresh FFmpeg WASM core."
+          echo "Modified LAME source SHA-256: $MODIFIED_SHA"
+
+      - name: Verify the built configuration excludes GPL and nonfree options
+        shell: bash
+        run: |
+          set -euo pipefail
+          CONFIG="$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.mak"
+          if grep -Fxq -e 'CONFIG_GPL=yes' -e 'CONFIG_NONFREE=yes' -e 'CONFIG_VERSION3=yes' "$CONFIG"; then
+            echo "::error::The audio-only FFmpeg core unexpectedly enables GPL, nonfree, or LGPL/GPL version-3 configuration."
+            exit 1
+          fi
+          grep -Fxq 'CONFIG_LIBMP3LAME=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_MP3_MUXER=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_WAV_MUXER=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_FLAC_MUXER=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_MOV_DEMUXER=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_MATROSKA_DEMUXER=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_MPEGTS_DEMUXER=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_FILE_PROTOCOL=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_PIPE_PROTOCOL=yes' "$CONFIG"
+          grep -Fxq 'CONFIG_ANULL_FILTER=yes' "$CONFIG"
+          if grep -Fxq -e 'CONFIG_AVDEVICE=yes' -e 'CONFIG_SWSCALE=yes' "$CONFIG"; then
+            echo "::error::The audio-only core unexpectedly includes unused device or video-scaling subsystems."
+            exit 1
+          fi
+          if grep -E -- '--enable-gpl|--enable-version3|--enable-nonfree' "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config.log"; then
+            echo "::error::The FFmpeg configure log contains a prohibited GPL, version-3, or nonfree enable flag."
+            exit 1
+          fi
+          echo "PASS: required audio outputs and common container demuxers are enabled; GPL/version-3/nonfree flags are absent."
+
+      - name: Download the pinned MIT wrapper package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wrapper" "$RUNNER_TEMP/site/vendor/ffmpeg"
+          WRAPPER_TGZ="$(npm pack @ffmpeg/ffmpeg@0.13.0 --pack-destination "$RUNNER_TEMP" --silent)"
+          tar -xzf "$RUNNER_TEMP/$WRAPPER_TGZ" -C "$RUNNER_TEMP/wrapper" --strip-components=1
+          node - "$RUNNER_TEMP/wrapper/package.json" <<'NODE'
+          const fs = require('node:fs');
+          const pkg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (pkg.version !== '0.13.0' || pkg.license !== 'MIT') {
+            throw new Error('Unexpected FFmpeg wrapper package metadata: ' + JSON.stringify({version: pkg.version, license: pkg.license}));
+          }
+          NODE
+          test -s "$RUNNER_TEMP/wrapper/dist/esm/index.js"
+          test -s "$RUNNER_TEMP/wrapper/dist/esm/worker.js"
+          echo "WRAPPER_TGZ_PATH=$RUNNER_TEMP/$WRAPPER_TGZ" >> "$GITHUB_ENV"
+          cp -a "$RUNNER_TEMP/wrapper/dist/esm/." "$RUNNER_TEMP/site/vendor/ffmpeg/"
+          cp "$RUNNER_TEMP/wrapper/package.json" "$RUNNER_TEMP/site/vendor/ffmpeg/WRAPPER-PACKAGE.json"
+          cp "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.js" "$RUNNER_TEMP/site/vendor/ffmpeg/"
+          cp "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.wasm" "$RUNNER_TEMP/site/vendor/ffmpeg/"
+
+      - name: Prepare the website and real media fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          npm install --prefix "$RUNNER_TEMP/website-e2e" playwright
+          "$RUNNER_TEMP/website-e2e/node_modules/.bin/playwright" install --with-deps chromium
+          cp index.html audio-conversion.js update-routing.js update-sources.json latest.json windows-latest.json "$RUNNER_TEMP/site/"
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i color=c=navy:s=320x240:r=24 \
+            -f lavfi -i sine=frequency=440:sample_rate=44100 \
+            -f lavfi -i sine=frequency=880:sample_rate=44100 \
+            -t 5 -map 0:v:0 -map 1:a:0 -map 2:a:0 \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \
+            -movflags +faststart "$RUNNER_TEMP/website-fixture.mp4"
+          ffmpeg -hide_banner -loglevel error -i "$RUNNER_TEMP/website-fixture.mp4" -map 0:a:0 -vn -c:a libmp3lame -q:a 2 "$RUNNER_TEMP/website-mp3-fixture.mp3"
+          ffmpeg -hide_banner -loglevel error \
+            -f lavfi -i testsrc2=size=640x360:rate=30 \
+            -f lavfi -i sine=frequency=440:sample_rate=44100 \
+            -f lavfi -i sine=frequency=880:sample_rate=44100 \
+            -t 20 -map 0:v:0 -map 1:a:0 -map 2:a:0 \
+            -c:v libx264 -preset ultrafast -tune zerolatency \
+            -b:v 65M -minrate 65M -maxrate 65M -bufsize 130M \
+            -x264-params nal-hrd=cbr:force-cfr=1 \
+            -pix_fmt yuv420p -c:a aac -b:a 128k -shortest \
+            -movflags +faststart "$RUNNER_TEMP/website-large-fixture.mp4"
+          LARGE_BYTES="$(stat -c%s "$RUNNER_TEMP/website-large-fixture.mp4")"
+          if [ "$LARGE_BYTES" -lt $((128 * 1024 * 1024)) ]; then
+            echo "::error::The encoded large-media fixture did not reach the 128 MiB WORKERFS threshold: $LARGE_BYTES bytes."
+            exit 1
+          fi
+          echo "Created encoded 20-second large-media MP4: $LARGE_BYTES bytes"
+
+      - name: Run browser conversion tests against the custom core
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4174 --directory "$RUNNER_TEMP/site" >"$RUNNER_TEMP/site-http.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          sleep 2
+          NODE_PATH="$RUNNER_TEMP/website-e2e/node_modules" \
+          WEBSITE_FIXTURE="$RUNNER_TEMP/website-fixture.mp4" \
+          WEBSITE_LARGE_FIXTURE="$RUNNER_TEMP/website-large-fixture.mp4" \
+          WEBSITE_MP3_FIXTURE="$RUNNER_TEMP/website-mp3-fixture.mp3" \
+          REQUIRE_VAE_PROBE=1 \
+          WEBSITE_BASE_URL="http://127.0.0.1:4174/" \
+            node tests/website-audio-e2e.cjs
+
+      - name: Assemble exact corresponding sources and build report
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="$RUNNER_TEMP/audio-core-source"
+          ARTIFACTS="$RUNNER_TEMP/audio-core-artifacts"
+          FFMPEG_WASM_COMMIT="$(git -C "$UPSTREAM" rev-parse HEAD)"
+          LAME_SOURCE="$RUNNER_TEMP/audio-core/build-audit/lame"
+          mkdir -p "$SOURCE" "$ARTIFACTS"
+          git -C "$UPSTREAM" archive --format=tar.gz --prefix="ffmpeg-wasm-$FFMPEG_WASM_COMMIT/" "$FFMPEG_WASM_COMMIT" > "$SOURCE/ffmpeg-wasm-$FFMPEG_WASM_COMMIT.tar.gz"
+          cp "$UPSTREAM/ffmpeg-9.1-source.tar.gz" "$SOURCE/ffmpeg-$FFMPEG_COMMIT.tar.gz"
+          cp "$UPSTREAM/lame-4.1.tar.gz" "$SOURCE/lame-4.1.tar.gz"
+          cp "$UPSTREAM/autoconf-2.73.tar.gz" "$SOURCE/autoconf-2.73.tar.gz"
+          mkdir -p "$SOURCE/autoconf-2.73"
+          tar -xzf "$UPSTREAM/autoconf-2.73.tar.gz" --strip-components=1 -C "$SOURCE/autoconf-2.73"
+          test -s "$SOURCE/autoconf-2.73/COPYING"
+          cp -a "$LAME_SOURCE" "$SOURCE/lame"
+          cp Dockerfile.audio-only "$SOURCE/"
+          cp .github/workflows/build-audio-only-core.yml "$SOURCE/"
+          cp THIRD_PARTY_NOTICES.md LICENSE "$SOURCE/"
+          cp "$RUNNER_TEMP/audio-core/build-audit/ffmpeg-config."* "$SOURCE/"
+          cp "$WRAPPER_TGZ_PATH" "$SOURCE/"
+          cat > "$SOURCE/BUILD-INFO.txt" <<INFO
+          Video Audio Extractor 1.7 audio-only FFmpeg WASM candidate
+          ffmpeg.wasm build glue commit: $FFMPEG_WASM_COMMIT (v0.13.0)
+          FFmpeg source commit: $FFMPEG_COMMIT (official tag n9.1)
+          LAME source: official LAME 4.1 SourceForge source archive
+          LAME source SHA-256: $LAME_SHA256
+          FFmpeg source archive SHA-256: $(sha256sum "$SOURCE/ffmpeg-$FFMPEG_COMMIT.tar.gz" | awk '{print $1}')
+          LAME source archive SHA-256: $(sha256sum "$SOURCE/lame-4.1.tar.gz" | awk '{print $1}')
+          Build-time Autoconf: GNU Autoconf 2.73; source SHA-256: $AUTOCONF_SHA256
+          Wrapper package: @ffmpeg/ffmpeg 0.13.0 (MIT); exact npm tarball included
+          Wrapper npm tarball SHA-256: $(sha256sum "$WRAPPER_TGZ_PATH" | awk '{print $1}')
+          Emscripten image: emscripten/emsdk:6.0.10, pinned by digest in Dockerfile.audio-only
+          Core configure intent: GPL/version-3/nonfree disabled; libmp3lame plus native MP3/WAV/FLAC encoders; common audio decoders and container demuxers; libavdevice and libswscale disabled.
+          The complete ffmpeg.wasm source, FFmpeg source, LAME source, build workflow, Dockerfile, config logs, project license and third-party notices are included.
+          LAME is LGPL-licensed and statically linked. The included source/build inputs are intended to permit rebuilding and relinking; verify the applicable LGPL requirements before distribution.
+          This is a candidate build report, not a legal opinion. Review the exact configure log, config.mak, source archives, notices, and all enabled components before distribution.
+          INFO
+          tar -czf "$ARTIFACTS/FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz" -C "$SOURCE" .
+          cp -a "$RUNNER_TEMP/audio-core/." "$ARTIFACTS/"
+          cp "$SOURCE/BUILD-INFO.txt" "$ARTIFACTS/"
+          tar -tzf "$ARTIFACTS/FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz" > "$RUNNER_TEMP/source-archive-list.txt"
+          for expected in "ffmpeg-wasm-$FFMPEG_WASM_COMMIT.tar.gz" "ffmpeg-$FFMPEG_COMMIT.tar.gz" "lame-4.1.tar.gz" "lame/COPYING" "autoconf-2.73.tar.gz" "autoconf-2.73/COPYING" "Dockerfile.audio-only" "build-audio-only-core.yml" "THIRD_PARTY_NOTICES.md" "LICENSE"; do
+            grep -Fq "$expected" "$RUNNER_TEMP/source-archive-list.txt" || { echo "Missing corresponding-source entry: $expected" >&2; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/source-archive-verify"
+          tar -xzf "$ARTIFACTS/FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz" -C "$RUNNER_TEMP/source-archive-verify"
+          test -s "$RUNNER_TEMP/source-archive-verify/Dockerfile.audio-only"
+          test -s "$RUNNER_TEMP/source-archive-verify/build-audio-only-core.yml"
+          test -s "$RUNNER_TEMP/source-archive-verify/THIRD_PARTY_NOTICES.md"
+          test -s "$RUNNER_TEMP/source-archive-verify/LICENSE"
+          tar -tzf "$RUNNER_TEMP/source-archive-verify/ffmpeg-wasm-$FFMPEG_WASM_COMMIT.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/source-archive-verify/ffmpeg-$FFMPEG_COMMIT.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/source-archive-verify/lame-4.1.tar.gz" >/dev/null
+          tar -tzf "$RUNNER_TEMP/source-archive-verify/autoconf-2.73.tar.gz" >/dev/null
+          (
+            cd "$ARTIFACTS"
+            sha256sum esm/ffmpeg-core.js esm/ffmpeg-core.wasm FFmpeg-WASM-AUDIO-ONLY-CORRESPONDING-SOURCE.tar.gz > SHA256SUMS.txt
+            sha256sum --check SHA256SUMS.txt
+            {
+              echo "Audio-only FFmpeg WASM candidate"
+              echo "Core JS bytes: $(wc -c < esm/ffmpeg-core.js)"
+              echo "Core WASM bytes: $(wc -c < esm/ffmpeg-core.wasm)"
+              cat SHA256SUMS.txt
+            } > ARTIFACT-SUMMARY.txt
+          )
+
+      - name: Upload custom core and corresponding-source candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: FFmpeg-WASM-audio-only-candidate
+          path: |
+            ${{ runner.temp }}/audio-core-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Integrate validated 0.13.0 wrapper and audio-only core into the feature branch
+        if: github.ref == 'refs/heads/feature/1.7-foundation'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/ffmpeg
+          cp -a "$RUNNER_TEMP/site/vendor/ffmpeg/." vendor/ffmpeg/
+          cmp -s vendor/ffmpeg/ffmpeg-core.js "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.js"
+          cmp -s vendor/ffmpeg/ffmpeg-core.wasm "$RUNNER_TEMP/audio-core/esm/ffmpeg-core.wasm"
+          grep -q '"version": "0.13.0"' vendor/ffmpeg/WRAPPER-PACKAGE.json
+          test -s vendor/ffmpeg/index.js
+          test -s vendor/ffmpeg/worker.js
+          test -s vendor/ffmpeg/ffmpeg-core.js
+          test -s vendor/ffmpeg/ffmpeg-core.wasm
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/ffmpeg
+          if git diff --cached --quiet; then
+            echo "Vendor files already match the validated candidate."
+          else
+            git commit -m "Integrate validated 1.7 FFmpeg WASM audio core"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi

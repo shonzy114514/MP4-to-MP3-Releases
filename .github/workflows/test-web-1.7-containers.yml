@@ -1,0 +1,61 @@
+name: Verify Web 1.7 container conversion matrix
+
+on:
+  push:
+    branches: [feature/1.7-foundation]
+    paths:
+      - "index.html"
+      - "audio-conversion.js"
+      - "vendor/ffmpeg/**"
+      - "tests/website-container-e2e.cjs"
+      - ".github/workflows/test-web-1.7-containers.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-1.7-container-regression
+  cancel-in-progress: true
+
+jobs:
+  browser-container-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install FFmpeg and Playwright
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          npm install --prefix "$RUNNER_TEMP/web-e2e" playwright
+          "$RUNNER_TEMP/web-e2e/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Generate deterministic WebM, MKV and MOV fixtures
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=24 -f lavfi -i sine=frequency=550:sample_rate=48000 -t 5 -map 0:v:0 -map 1:a:0 -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -c:a libopus /tmp/fixture.webm
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=24 -f lavfi -i sine=frequency=660:sample_rate=44100 -t 5 -map 0:v:0 -map 1:a:0 -c:v libx264 -pix_fmt yuv420p -c:a aac /tmp/fixture.mkv
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=size=320x240:rate=24 -f lavfi -i sine=frequency=770:sample_rate=44100 -t 5 -map 0:v:0 -map 1:a:0 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart /tmp/fixture.mov
+          test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/fixture.webm)" = "opus"
+          test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/fixture.mkv)" = "aac"
+          test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/fixture.mov)" = "aac"
+
+      - name: Run real-browser container conversions against the checked-in audio-only core
+        env:
+          NODE_PATH: ${{ runner.temp }}/web-e2e/node_modules
+          WEBM_FIXTURE: /tmp/fixture.webm
+          MKV_FIXTURE: /tmp/fixture.mkv
+          MOV_FIXTURE: /tmp/fixture.mov
+          WEBSITE_BASE_URL: http://127.0.0.1:4175/
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4175 --directory . >"$RUNNER_TEMP/web-server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          sleep 2
+          node tests/website-container-e2e.cjs

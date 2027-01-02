@@ -1,0 +1,69 @@
+name: Audit pinned Android LAME wrapper source
+
+on:
+  push:
+    branches: [feature/1.7-foundation]
+    paths:
+      - ".github/workflows/audit-android-lame-wrapper.yml"
+      - ".github/workflows/release-1.7.0.yml"
+      - "THIRD_PARTY_NOTICES.md"
+      - "docs/1.7-architecture-and-compliance.md"
+      - "docs/1.7-release-gate.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-wrapper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch and audit the exact Android LAME wrapper revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          COMMIT=9406e22a3fa7f19b6cd1af93030397287490bb13
+          REPO=https://github.com/reubennguyen224/Lame-Wrapper-Android.git
+          mkdir -p audit
+          git clone --no-checkout "$REPO" audit/git
+          git -C audit/git fetch --depth 1 origin "$COMMIT"
+          git -C audit/git checkout --detach "$COMMIT"
+          test "$(git -C audit/git rev-parse HEAD)" = "$COMMIT"
+          git -C audit/git archive --format=zip --output="$GITHUB_WORKSPACE/audit/Lame-Wrapper-Android-$COMMIT.zip" HEAD
+          unzip -t "audit/Lame-Wrapper-Android-$COMMIT.zip"
+          mkdir -p audit/extracted
+          unzip -q "audit/Lame-Wrapper-Android-$COMMIT.zip" -d audit/extracted
+
+          grep -Fq "either version 3 of the License, or (at your option) any later version" audit/extracted/README.md
+          grep -Fq "GNU General Public License v3" audit/extracted/androidlame/src/main/java/com/naman14/androidlame/AndroidLame.java
+          grep -Fq "LAME_MAJOR_VERSION      3" audit/extracted/androidlame/src/main/jni/libmp3lame/version.h
+          grep -Fq "LAME_MINOR_VERSION    100" audit/extracted/androidlame/src/main/jni/libmp3lame/version.h
+          grep -Fq "libmp3lame/mpglib_interface.c" audit/extracted/androidlame/src/main/jni/Android.mk
+          grep -Fq "GNU Library General Public" audit/extracted/androidlame/src/main/jni/libmp3lame/version.h
+
+          sha256sum "audit/Lame-Wrapper-Android-$COMMIT.zip" > audit/SHA256SUMS.txt
+          cat > audit/PROVENANCE.txt <<EOF
+          Repository: https://github.com/reubennguyen224/Lame-Wrapper-Android
+          Exact commit: $COMMIT
+          Wrapper license: GPL-3.0-or-later, as stated in README.md and AndroidLame.java.
+          Bundled encoder: LAME 3.100, whose source files carry GNU Library GPL version 2-or-later notices.
+          Native build: Android.mk compiles the bundled libmp3lame sources into libandroidlame.so.
+          The archive is the exact corresponding source for the pinned JitPack dependency.
+          This provenance report is not a patent clearance or independent legal opinion.
+          EOF
+          cat audit/PROVENANCE.txt
+          cat audit/SHA256SUMS.txt
+
+      - name: Upload exact wrapper source and provenance report
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lame-wrapper-source-audit
+          path: |
+            audit/Lame-Wrapper-Android-9406e22a3fa7f19b6cd1af93030397287490bb13.zip
+            audit/PROVENANCE.txt
+            audit/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
