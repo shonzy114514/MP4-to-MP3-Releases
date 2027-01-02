@@ -76,15 +76,18 @@ class NonSeekableFallbackTestActivity : Activity() {
             val output = File(filesDir, "nonseekable-fallback.mp3")
             try {
                 Log.i(tag, "START: activity entered regression test")
+                File(filesDir, "nonseekable-test-started").writeText("started")
                 val engine = VaeEngine(this)
                 val uri = Uri.parse("content://com.shonzy.mp3converter.nonseekable/fixture.mp4")
                 check(engine.probe(uri) == null) { "Pipe-backed provider was unexpectedly considered seekable." }
+                File(filesDir, "nonseekable-test-stage1").writeText("provider-nonseekable")
                 Log.i(tag, "PASS: provider URI correctly detected as non-seekable")
                 staged = File.createTempFile("nonseekable-", ".mp4", cacheDir)
                 contentResolver.openInputStream(uri).use { input ->
                     checkNotNull(input) { "Provider returned no input stream." }
                     val copied = VaeEngine.stageSequentialInput(input, staged!!, {}, { false })
                     check(copied > 128L) { "Staged provider content is unexpectedly small." }
+                    File(filesDir, "nonseekable-test-stage2").writeText("staged=$copied")
                     Log.i(tag, "PASS: sequential provider stream staged bytes=$copied")
                 }
                 val probe = engine.probe(staged!!)
@@ -96,11 +99,14 @@ class NonSeekableFallbackTestActivity : Activity() {
                 }
                 val validation = engine.validate(output, plan.decision.expectedDurationUs)
                 check(validation.bytes > 128L) { "Validated output too small." }
+                File(filesDir, "nonseekable-test-result").writeText("PASS")
                 Log.i(tag, "PASS: fallback staged file probed, planned, executed and validated; bytes=${validation.bytes}; durationUs=${validation.durationUs}")
             } catch (error: Throwable) {
+                File(filesDir, "nonseekable-test-failure").writeText(error.stackTraceToString())
                 Log.e(tag, "FAIL: non-seekable fallback regression", error)
             } finally {
                 staged?.delete()
+                File(filesDir, "nonseekable-test-finished").writeText("finished")
                 runOnUiThread { finish() }
             }
         }, "vae-nonseekable-regression").start()
@@ -115,13 +121,26 @@ adb install -r "$APK"
 adb logcat -c
 adb shell am start -n "$PKG/.NonSeekableFallbackTestActivity"
 PASS=0
-for attempt in $(seq 1 45); do
-  LOGS="$(adb logcat -d | grep 'VAE_NONSEEKABLE_TEST' || true)"
-  if printf '%s\n' "$LOGS" | grep -q 'PASS: fallback staged file probed, planned, executed and validated'; then PASS=1; break; fi
-  if printf '%s\n' "$LOGS" | grep -q 'FAIL: non-seekable fallback regression'; then printf '%s\n' "$LOGS"; exit 1; fi
+for attempt in $(seq 1 60); do
+  if adb shell run-as "$PKG" test -f files/nonseekable-test-result >/dev/null 2>&1; then PASS=1; break; fi
+  if adb shell run-as "$PKG" test -f files/nonseekable-test-failure >/dev/null 2>&1; then
+    echo "Non-seekable provider regression failed inside the test activity:"
+    adb exec-out run-as "$PKG" cat files/nonseekable-test-failure || true
+    adb logcat -d | grep -E 'VAE_NONSEEKABLE_TEST|AndroidRuntime|ActivityTaskManager|ContentProvider' | tail -n 180 || true
+    exit 1
+  fi
   sleep 1
 done
-[ "$PASS" -eq 1 ] || { adb logcat -d -s VAE_NONSEEKABLE_TEST:I VAE_NONSEEKABLE_TEST:E; echo "Non-seekable provider regression did not complete." >&2; exit 1; }
+if [ "$PASS" -ne 1 ]; then
+  echo "Non-seekable provider regression timed out. Activity markers:"
+  for marker in started stage1 stage2 finished; do
+    if adb shell run-as "$PKG" test -f "files/nonseekable-test-$marker" >/dev/null 2>&1; then echo "FOUND: $marker"; else echo "MISSING: $marker"; fi
+  done
+  adb logcat -d | grep -E 'VAE_NONSEEKABLE_TEST|AndroidRuntime|ActivityTaskManager|ContentProvider|FATAL EXCEPTION' | tail -n 220 || true
+  adb shell dumpsys activity activities | tail -n 100 || true
+  exit 1
+fi
+
 adb exec-out run-as "$PKG" cat files/nonseekable-fallback.mp3 > /tmp/android-nonseekable-fallback.mp3
 test -s /tmp/android-nonseekable-fallback.mp3
 ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/android-nonseekable-fallback.mp3 | grep -qx mp3
