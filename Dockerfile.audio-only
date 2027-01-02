@@ -27,6 +27,27 @@ COPY lame-4.1.tar.gz /tmp/lame-4.1.tar.gz
 RUN echo "9e429838b6f7d222c1c8b13aba22adf51a3dbb5e85ef835a1a9dc3d17967bb11  /tmp/lame-4.1.tar.gz" | sha256sum -c -
 WORKDIR /src
 RUN mkdir -p /src && tar -xzf /tmp/lame-4.1.tar.gz --strip-components=1 -C /src
+# The official LAME 4.1 source release may provide Autoconf inputs without an
+# executable generated configure script. Recreate it from the pinned source
+# instead of relying on a host-installed or unpinned binary.
+RUN set -eux; \
+    if [ ! -f /src/configure ]; then \
+      if [ -f /src/configure.ac ] || [ -f /src/configure.in ]; then \
+        (cd /src && autoreconf -fi); \
+      else \
+        CONFIGURE_INPUT="$(find /src -maxdepth 4 -type f \\( -name configure.ac -o -name configure.in \\) -print -quit)"; \
+        if [ -z "$CONFIGURE_INPUT" ]; then \
+          echo "LAME source archive contains no configure, configure.ac, or configure.in." >&2; \
+          find /src -maxdepth 2 -type f -print | sort | head -n 80; \
+          exit 1; \
+        fi; \
+        LAME_ROOT="$(dirname "$CONFIGURE_INPUT")"; \
+        cp -a "$LAME_ROOT"/. /src/; \
+        (cd /src && autoreconf -fi); \
+      fi; \
+    fi; \
+    test -f /src/configure; \
+    chmod +x /src/configure
 COPY build/lame.sh /src/build.sh
 # FFmpeg performs all input decoding; the LAME library is needed only as an
 # MP3 encoder, so disable LAME's optional mpg123-based decoder dependency.
