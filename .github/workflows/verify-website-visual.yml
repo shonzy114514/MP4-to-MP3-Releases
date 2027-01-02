@@ -1,0 +1,50 @@
+name: Verify Web visual layout
+on:
+  push:
+    branches: [feature/1.7-foundation]
+    paths:
+      - "index.html"
+      - "tests/website-visual-e2e.cjs"
+      - ".github/workflows/verify-website-visual.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "tests/website-visual-e2e.cjs"
+      - ".github/workflows/verify-website-visual.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix /tmp/website-visual playwright
+          /tmp/website-visual/node_modules/.bin/playwright install --with-deps chromium
+      - name: Render and verify desktop and mobile website
+        run: |
+          mkdir -p /tmp/website-visual-output
+          python3 -m http.server 4173 --directory . >/tmp/website-visual-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          sleep 2
+          NODE_PATH=/tmp/website-visual/node_modules \
+          WEBSITE_BASE_URL=http://127.0.0.1:4173/ \
+          WEBSITE_SCREENSHOT_DIR=/tmp/website-visual-output \
+            node tests/website-visual-e2e.cjs
+      - name: Upload rendered website screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-rendered-layouts
+          path: /tmp/website-visual-output/
+          if-no-files-found: ignore
+          retention-days: 7
