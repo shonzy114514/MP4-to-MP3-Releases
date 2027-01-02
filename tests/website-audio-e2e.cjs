@@ -36,6 +36,40 @@ const fs = require('node:fs');
       if (message.text().includes('WORKERFS input mounted')) workerFsMounted = true;
     });
     await page.goto(testUrl.toString(), { waitUntil: 'domcontentloaded' });
+
+    // Exercise the responsive layout at the same 400x744 viewport used for manual review.
+    await page.setViewportSize({ width: 400, height: 744 });
+    const mobileLayout = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      card: document.querySelector('#converter')?.getBoundingClientRect().width,
+      dropHeight: document.querySelector('.drop')?.getBoundingClientRect().height,
+      controls: [...document.querySelectorAll('.export-options select,.export-options input')].map(node => node.getBoundingClientRect().height),
+      favicon: document.querySelector('link[rel="icon"]')?.href || ''
+    }));
+    if (mobileLayout.document > mobileLayout.viewport) {
+      throw new Error('Mobile layout has horizontal overflow at 400px: ' + JSON.stringify(mobileLayout));
+    }
+    if (!mobileLayout.card || mobileLayout.card > mobileLayout.viewport || mobileLayout.dropHeight < 96) {
+      throw new Error('Mobile converter card or file drop target is not sized correctly: ' + JSON.stringify(mobileLayout));
+    }
+    if (mobileLayout.controls.some(height => height < 44)) {
+      throw new Error('Mobile form controls are smaller than the 44px touch target: ' + JSON.stringify(mobileLayout));
+    }
+    if (!mobileLayout.favicon.startsWith('data:image/svg+xml')) {
+      throw new Error('The branded SVG favicon is missing or invalid.');
+    }
+    await page.setViewportSize({ width: 1365, height: 900 });
+    const desktopLayout = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      card: document.querySelector('#converter')?.getBoundingClientRect().width
+    }));
+    if (desktopLayout.document > desktopLayout.viewport || !desktopLayout.card) {
+      throw new Error('Desktop layout has horizontal overflow or a missing converter: ' + JSON.stringify(desktopLayout));
+    }
+    await page.setViewportSize({ width: 400, height: 744 });
+    console.log('PASS: responsive 400px mobile and 1365px desktop layout, touch targets, and branded favicon.');
     await page.locator('#file').setInputFiles(fixture);
     await page.locator('#clip-start').fill('00:00:01');
     await page.locator('#clip-end').fill('00:00:03');
