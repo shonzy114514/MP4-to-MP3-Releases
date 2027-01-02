@@ -102,7 +102,7 @@ else
   dump_ui /sdcard/mp3-copy-files.xml /tmp/mp3-copy-file.xml
 fi
 
-longpress_target /tmp/mp3-copy-file.xml "text:$FIXTURE_NAME" 0
+longpress_target /tmp/mp3-copy-file.xml "fixture:$FIXTURE_NAME" 0
 sleep 2
 dump_ui /sdcard/mp3-copy-selected.xml /tmp/mp3-copy-selected.xml
 if grep -q 'package="com.google.android.apps.photos"' /tmp/mp3-copy-selected.xml; then
