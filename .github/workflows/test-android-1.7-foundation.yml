@@ -163,4 +163,5 @@ jobs:
             adb install -r project/app/build/outputs/apk/debug/app-debug.apk
             bash scripts/android_emulator_update_dialog_test.sh v14
             bash scripts/android_emulator_conversion_test.sh
+            ANDROID_CLIP_FIXTURE=android-mp3-audio-track-fixture.mp4 bash scripts/android_emulator_conversion_test.sh
             bash scripts/android_emulator_mp3_copy_test.sh
